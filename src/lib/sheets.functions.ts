@@ -1,0 +1,136 @@
+import { createServerFn } from "@tanstack/react-start";
+
+const SPREADSHEET_ID = "176wjlrsGNQHq5SXArudYXVgPst79TY8noirRevfXqYA";
+const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
+
+async function sheetsFetch(path: string): Promise<any> {
+  const lovableKey = process.env.LOVABLE_API_KEY;
+  const connKey = process.env.GOOGLE_SHEETS_API_KEY;
+  if (!lovableKey || !connKey) {
+    throw new Error("Google Sheets connector is not configured.");
+  }
+  const res = await fetch(`${GATEWAY}${path}`, {
+    headers: {
+      Authorization: `Bearer ${lovableKey}`,
+      "X-Connection-Api-Key": connKey,
+    },
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Sheets API ${res.status}: ${body}`);
+  }
+  return res.json();
+}
+
+export interface DrugItem {
+  name: string;
+  form: string;
+  strength: string;
+  spec: string;
+}
+
+export interface DocMeta {
+  hospitalName: string;
+  hospitalSub: string;
+  contactLine: string;
+  reportDate: string;
+  version: string;
+  chair: { name: string; role: string };
+  committee: Array<{ name: string; role: string }>;
+}
+
+const DEFAULT_META: DocMeta = {
+  hospitalName: "โรงพยาบาลสบปราบ",
+  hospitalSub: "โรงพยาบาลสบปราบ จังหวัดลำปาง",
+  contactLine:
+    "กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค โรงพยาบาลสบปราบ จังหวัดลำปาง  โทร ๐๕๔ ๒๙๖๐๔๕  งานจัดซื้อ ต่อ ๑๑๒   งานคลังเวชภัณฑ์ยา ต่อ ๑๔๔",
+  reportDate: "วันที่ออกรายงาน ๑๓-กรกฎาคม-๒๐๒๖",
+  version: "Version :๒.๐.๖  Update ๐๕/๐๕/๒๐๒๖",
+  chair: { name: "(นางสาวณัฏฐณิชา  ลาดปาละ)", role: "ประธานกรรมการ" },
+  committee: [
+    { name: "(นางปริยากร  หล้าภู)", role: "กรรมการ" },
+    { name: "(นางรุ่งนภา  ถึงทุ่ง)", role: "กรรมการ" },
+  ],
+};
+
+function parseMetaRows(rows: string[][] | undefined): DocMeta {
+  if (!rows || rows.length === 0) return DEFAULT_META;
+  const map = new Map<string, string>();
+  for (const r of rows) {
+    if (r && r[0]) map.set(String(r[0]).trim(), String(r[1] ?? "").trim());
+  }
+  const g = (k: string, d: string) => map.get(k) || d;
+  return {
+    hospitalName: g("hospitalName", DEFAULT_META.hospitalName),
+    hospitalSub: g("hospitalSub", DEFAULT_META.hospitalSub),
+    contactLine: g("contactLine", DEFAULT_META.contactLine),
+    reportDate: g("reportDate", DEFAULT_META.reportDate),
+    version: g("version", DEFAULT_META.version),
+    chair: {
+      name: g("chairName", DEFAULT_META.chair.name),
+      role: g("chairRole", DEFAULT_META.chair.role),
+    },
+    committee: [
+      {
+        name: g("committee1Name", DEFAULT_META.committee[0].name),
+        role: g("committee1Role", DEFAULT_META.committee[0].role),
+      },
+      {
+        name: g("committee2Name", DEFAULT_META.committee[1].name),
+        role: g("committee2Role", DEFAULT_META.committee[1].role),
+      },
+    ],
+  };
+}
+
+export const listPurchaseOrders = createServerFn({ method: "GET" }).handler(
+  async () => {
+    const data = await sheetsFetch(
+      `/spreadsheets/${SPREADSHEET_ID}/values/PO!A2:A?majorDimension=COLUMNS`,
+    );
+    const col: string[] = data?.values?.[0] ?? [];
+    const uniq = Array.from(
+      new Set(col.map((v) => String(v ?? "").trim()).filter(Boolean)),
+    );
+    return uniq;
+  },
+);
+
+export const getPurchaseOrder = createServerFn({ method: "GET" })
+  .inputValidator((data: { poNumber: string }) => ({
+    poNumber: String(data.poNumber ?? "").trim(),
+  }))
+  .handler(async ({ data }) => {
+    const params = new URLSearchParams();
+    params.append("ranges", "PO!A2:F");
+    params.append("ranges", "META!A1:B50");
+    const res = await sheetsFetch(
+      `/spreadsheets/${SPREADSHEET_ID}/values:batchGet?${params.toString()}`,
+    ).catch(async () => {
+      // META tab may not exist — fall back to just PO
+      return sheetsFetch(
+        `/spreadsheets/${SPREADSHEET_ID}/values:batchGet?ranges=${encodeURIComponent("PO!A2:F")}`,
+      );
+    });
+    const ranges = res?.valueRanges ?? [];
+    const poRows: string[][] = ranges[0]?.values ?? [];
+    const metaRows: string[][] = ranges[1]?.values;
+
+    const items: DrugItem[] = [];
+    for (const row of poRows) {
+      if (!row || !row[0]) continue;
+      if (String(row[0]).trim() !== data.poNumber) continue;
+      items.push({
+        name: String(row[2] ?? "").trim(),
+        form: String(row[3] ?? "").trim(),
+        strength: String(row[4] ?? "").trim(),
+        spec: String(row[5] ?? "").trim(),
+      });
+    }
+
+    return {
+      poNumber: data.poNumber,
+      items,
+      meta: parseMetaRows(metaRows),
+    };
+  });
