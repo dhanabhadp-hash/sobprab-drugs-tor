@@ -39,16 +39,33 @@ export interface DocMeta {
   committee: Array<{ name: string; role: string }>;
 }
 
+function toThai(n: number): string {
+  const d = "๐๑๒๓๔๕๖๗๘๙";
+  return String(n).replace(/\d/g, (x) => d[Number(x)]);
+}
+
+function thaiToday(): string {
+  const months = [
+    "มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน",
+    "กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม",
+  ];
+  const now = new Date();
+  const day = toThai(now.getDate());
+  const month = months[now.getMonth()];
+  const year = toThai(now.getFullYear() + 543);
+  return `วันที่ออกรายงาน ${day} ${month} ${year}`;
+}
+
 const DEFAULT_META: DocMeta = {
   hospitalName: "โรงพยาบาลสบปราบ",
   hospitalSub: "โรงพยาบาลสบปราบ จังหวัดลำปาง",
   contactLine:
-    "กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค โรงพยาบาลสบปราบ จังหวัดลำปาง  โทร ๐๕๔ ๒๙๖๐๔๕  งานจัดซื้อ ต่อ ๑๑๒   งานคลังเวชภัณฑ์ยา ต่อ ๑๔๔",
-  reportDate: "วันที่ออกรายงาน ๑๓-กรกฎาคม-๒๐๒๖",
-  version: "Version :๒.๐.๖  Update ๐๕/๐๕/๒๐๒๖",
+    "กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค โรงพยาบาลสบปราบ จังหวัดลำปาง  โทร ๐๕๔ ๒๙๖๐๘๕  งานจัดซื้อ ต่อ ๑๑๒   งานคลังเวชภัณฑ์ยา ต่อ ๑๔๔",
+  reportDate: thaiToday(),
+  version: "Version :๒.๐.๖ Update",
   chair: { name: "(นางสาวณัฏฐณิชา  ลาดปาละ)", role: "ประธานกรรมการ" },
   committee: [
-    { name: "(นางปริยากร  หล้าภู)", role: "กรรมการ" },
+    { name: "(นางปริยากร  หล้าภู่)", role: "กรรมการ" },
     { name: "(นางรุ่งนภา  ถึงทุ่ง)", role: "กรรมการ" },
   ],
 };
