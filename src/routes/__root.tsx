@@ -87,10 +87,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "DRUGS TOR — โรงพยาบาลสบปราบ" },
       {
         property: "og:description",
-        content: "ระบบสร้างเอกสารคุณลักษณะเฉพาะเวชภัณฑ์ยา",
+        content: "ระบบสร้างเอกสารขอบเขตและรายละเอียดคุณลักษณะเฉพาะเวชภัณฑ์ยา (TOR) โรงพยาบาลสบปราบ",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "DRUGS TOR — โรงพยาบาลสบปราบ" },
+      { name: "twitter:description", content: "ระบบสร้างเอกสารขอบเขตและรายละเอียดคุณลักษณะเฉพาะเวชภัณฑ์ยา (TOR) โรงพยาบาลสบปราบ" },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/071dad45-f9bb-40f8-8d31-38692ce30fe7" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/071dad45-f9bb-40f8-8d31-38692ce30fe7" },
     ],
     links: [
       {
