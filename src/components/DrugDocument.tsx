@@ -72,7 +72,8 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
       <table className="doc-table mt-2">
         <thead>
           <tr>
-            <th style={{ width: "18%" }}>รายการ</th>
+            <th style={{ width: "6%" }}>ลำดับ</th>
+            <th style={{ width: "20%" }}>ชื่อเวชภัณฑ์</th>
             <th style={{ width: "10%" }}>รูปแบบ</th>
             <th style={{ width: "12%" }}>ความแรง</th>
             <th>คุณลักษณะเฉพาะทางเวชภัณฑ์ยา</th>
@@ -81,13 +82,14 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
         <tbody>
           {items.length === 0 ? (
             <tr>
-              <td colSpan={4} className="text-center italic">
+              <td colSpan={5} className="text-center italic">
                 ไม่พบข้อมูลรายการยาสำหรับเลขคำสั่งซื้อนี้
               </td>
             </tr>
           ) : (
             items.map((it, i) => (
               <tr key={i}>
+                <td className="text-center">{toThaiNumeral(i + 1)}</td>
                 <td className="text-center">{it.name}</td>
                 <td className="text-center">{it.form}</td>
                 <td className="text-center">{it.strength}</td>
@@ -129,19 +131,19 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
           คณะกรรมการจัดทำร่างขอบเขตคุณลักษณะเฉพาะ
         </p>
 
-        <div className="grid grid-cols-3 gap-4 mt-12">
+        <div className="flex flex-col items-center gap-8 mt-10">
           <SignatureBlock name={meta.chair.name} role={meta.chair.role} />
           {meta.committee.map((c, i) => (
             <SignatureBlock key={i} name={c.name} role={c.role} />
           ))}
         </div>
 
-        <div className="flex justify-between mt-6 text-[12pt] italic">
-          <div>
-            <div>{meta.contactLine}</div>
+        <div className="doc-bottom mt-8 text-[13pt]">
+          <div>{meta.contactLine}</div>
+          <div className="flex justify-between">
             <div>{meta.reportDate}</div>
+            <div className="whitespace-nowrap">{meta.version}</div>
           </div>
-          <div className="text-right whitespace-nowrap">{meta.version}</div>
         </div>
       </section>
     </div>
@@ -150,8 +152,8 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
 
 function SignatureBlock({ name, role }: { name: string; role: string }) {
   return (
-    <div className="text-center">
-      <div className="border-t border-dotted border-black mx-4" />
+    <div className="text-center min-w-[260px]">
+      <div className="mt-1">ลงชื่อ ................................................</div>
       <div className="mt-1">{name}</div>
       <div>{role}</div>
     </div>
