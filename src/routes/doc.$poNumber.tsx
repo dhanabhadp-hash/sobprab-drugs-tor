@@ -1,9 +1,10 @@
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { getPurchaseOrder } from "@/lib/sheets.functions";
 import { DrugDocument } from "@/components/DrugDocument";
 import { Button } from "@/components/ui/button";
-import { Printer, ArrowLeft, RefreshCw } from "lucide-react";
+import { Printer, ArrowLeft, RefreshCw, CheckCircle2, Loader2 } from "lucide-react";
 
 const poQuery = (poNumber: string) =>
   queryOptions({
@@ -11,6 +12,8 @@ const poQuery = (poNumber: string) =>
     queryFn: () => getPurchaseOrder({ data: { poNumber } }),
     staleTime: 10 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
+    retry: 3,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
   });
 
 export const Route = createFileRoute("/doc/$poNumber")({
@@ -43,8 +46,35 @@ export const Route = createFileRoute("/doc/$poNumber")({
 
 function DocPage() {
   const { poNumber } = Route.useParams();
-  const { data } = useSuspenseQuery(poQuery(poNumber));
+  const { data, isFetching, dataUpdatedAt } = useSuspenseQuery(poQuery(poNumber));
   const router = useRouter();
+  const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 });
+
+  useEffect(() => {
+    const compute = () => {
+      const el = document.querySelector<HTMLElement>(".doc-page");
+      if (!el) return;
+      const pageHeightPx = el.offsetHeight || 1;
+      const total = Math.max(1, Math.ceil(el.scrollHeight / pageHeightPx));
+      const scrollTop = window.scrollY;
+      const current = Math.min(
+        total,
+        Math.max(1, Math.floor(scrollTop / pageHeightPx) + 1),
+      );
+      setPageInfo({ current, total });
+    };
+    compute();
+    window.addEventListener("scroll", compute, { passive: true });
+    window.addEventListener("resize", compute);
+    return () => {
+      window.removeEventListener("scroll", compute);
+      window.removeEventListener("resize", compute);
+    };
+  }, [data]);
+
+  const updatedLabel = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString("th-TH")
+    : "-";
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -56,8 +86,23 @@ function DocPage() {
               <ArrowLeft className="w-4 h-4 mr-1" /> เปลี่ยนเลขคำสั่งซื้อ
             </Button>
           </Link>
-          <div className="text-sm text-muted-foreground">
-            เลขคำสั่งซื้อ: <span className="font-semibold">{poNumber}</span>
+          <div className="text-sm text-muted-foreground flex items-center gap-3">
+            <span>
+              เลขคำสั่งซื้อ: <span className="font-semibold">{poNumber}</span>
+            </span>
+            <span className="flex items-center gap-1 text-xs">
+              {isFetching ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                  <span className="text-blue-600">กำลังโหลดข้อมูล…</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
+                  <span className="text-green-700">อัปเดตเมื่อ {updatedLabel}</span>
+                </>
+              )}
+            </span>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
@@ -75,6 +120,10 @@ function DocPage() {
         items={data.items}
         meta={data.meta}
       />
+
+      <div className="doc-page-indicator no-print">
+        หน้า {pageInfo.current} / {pageInfo.total}
+      </div>
     </div>
   );
 }

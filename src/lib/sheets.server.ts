@@ -3,6 +3,12 @@ const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
 
 const FRESH_CACHE_MS = 10 * 60 * 1000;
 const STALE_CACHE_MS = 60 * 60 * 1000;
+const MAX_SHEET_ROWS = 500;
+const MAX_RETRIES = 3;
+
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
 
 export interface DrugItem {
   name: string;
@@ -51,19 +57,45 @@ async function sheetsFetch(path: string): Promise<any> {
     throw new Error("Google Sheets connector is not configured.");
   }
 
-  const res = await fetch(`${GATEWAY}${path}`, {
-    headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": connKey,
-    },
-  });
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const res = await fetch(`${GATEWAY}${path}`, {
+        headers: {
+          Authorization: `Bearer ${lovableKey}`,
+          "X-Connection-Api-Key": connKey,
+        },
+      });
 
-  if (!res.ok) {
-    const body = await res.text();
-    throw new SheetsError(res.status, body);
+      if (res.ok) return res.json();
+
+      const body = await res.text();
+      const err = new SheetsError(res.status, body);
+      // Only retry on transient errors
+      if (res.status === 429 || res.status >= 500) {
+        lastErr = err;
+        const retryAfter = Number(res.headers.get("retry-after"));
+        const delay =
+          Number.isFinite(retryAfter) && retryAfter > 0
+            ? retryAfter * 1000
+            : Math.min(500 * Math.pow(2, attempt), 4000);
+        if (attempt < MAX_RETRIES) {
+          await sleep(delay);
+          continue;
+        }
+      }
+      throw err;
+    } catch (e) {
+      if (e instanceof SheetsError) throw e;
+      lastErr = e;
+      if (attempt < MAX_RETRIES) {
+        await sleep(Math.min(500 * Math.pow(2, attempt), 4000));
+        continue;
+      }
+      throw e;
+    }
   }
-
-  return res.json();
+  throw lastErr instanceof Error ? lastErr : new Error("Sheets fetch failed");
 }
 
 export async function fetchPurchaseOrderList(): Promise<string[]> {
@@ -74,7 +106,7 @@ export async function fetchPurchaseOrderList(): Promise<string[]> {
 
   try {
     const data = await sheetsFetch(
-      `/spreadsheets/${SPREADSHEET_ID}/values/PO!A2:A?majorDimension=COLUMNS`,
+      `/spreadsheets/${SPREADSHEET_ID}/values/PO!A2:A${MAX_SHEET_ROWS + 1}?majorDimension=COLUMNS`,
     );
     const col: string[] = data?.values?.[0] ?? [];
     const uniq = Array.from(
@@ -132,8 +164,9 @@ async function readPurchaseOrderDocument(poNumber: string): Promise<PurchaseOrde
 }
 
 async function fetchDocumentRanges(): Promise<any> {
+  const poRange = `PO!A2:F${MAX_SHEET_ROWS + 1}`;
   const params = new URLSearchParams();
-  params.append("ranges", "PO!A2:F");
+  params.append("ranges", poRange);
   params.append("ranges", "META!A1:B50");
 
   try {
@@ -143,7 +176,7 @@ async function fetchDocumentRanges(): Promise<any> {
   } catch (error) {
     if (error instanceof SheetsError && error.status === 400) {
       return sheetsFetch(
-        `/spreadsheets/${SPREADSHEET_ID}/values:batchGet?ranges=${encodeURIComponent("PO!A2:F")}`,
+        `/spreadsheets/${SPREADSHEET_ID}/values:batchGet?ranges=${encodeURIComponent(poRange)}`,
       );
     }
     throw error;

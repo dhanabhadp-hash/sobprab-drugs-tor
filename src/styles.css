@@ -205,6 +205,26 @@
 @page {
   size: A4;
   margin: 15mm;
+  @bottom-right {
+    content: "หน้า " counter(page) " / " counter(pages);
+    font-family: "TH SarabunPSK", "Sarabun", "Noto Sans Thai", sans-serif;
+    font-size: 9pt;
+    color: #000;
+  }
+}
+
+/* On-screen page indicator (hidden when printing) */
+.doc-page-indicator {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  z-index: 20;
+  pointer-events: none;
 }
 
 @media print {
