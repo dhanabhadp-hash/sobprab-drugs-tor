@@ -9,6 +9,8 @@ const poQuery = (poNumber: string) =>
   queryOptions({
     queryKey: ["po", poNumber],
     queryFn: () => getPurchaseOrder({ data: { poNumber } }),
+    staleTime: 10 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
   });
 
 export const Route = createFileRoute("/doc/$poNumber")({
