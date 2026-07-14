@@ -16,7 +16,7 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
       typeof window !== "undefined"
         ? `${window.location.origin}/doc/${poNumber}`
         : `/doc/${poNumber}`;
-    QRCode.toDataURL(url, { margin: 0, width: 120 }).then(setQr).catch(() => {});
+    QRCode.toDataURL(url, { margin: 0, width: 80 }).then(setQr).catch(() => {});
   }, [poNumber]);
 
   const count = items.length || 1;
@@ -25,28 +25,28 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
     <div className="thai-doc doc-page">
       {/* HEADER */}
       <header className="mb-2">
-        <div className="grid grid-cols-[110px_1fr_130px] items-start gap-3">
+        <div className="grid grid-cols-[60px_1fr_70px] items-center gap-2">
           <img
             src={logoHospital}
             alt="โรงพยาบาลสบปราบ"
-            className="w-[110px] h-auto object-contain"
+            className="w-[60px] h-auto object-contain"
           />
           <div className="text-center leading-tight">
-            <div className="text-[20pt] font-semibold">
+            <div className="doc-title font-semibold whitespace-nowrap">
               ขอบเขตและรายละเอียดคุณลักษณะเฉพาะ
             </div>
-            <div className="text-[17pt]">
+            <div>
               จัดซื้อเวชภัณฑ์ยา จำนวน {toThaiNumeral(count)} รายการ
             </div>
-            <div className="text-[17pt] mt-1">{meta.hospitalName}</div>
+            <div>{meta.hospitalName}</div>
           </div>
           <div className="flex flex-col items-end">
             {qr ? (
-              <img src={qr} alt="QR" className="w-[90px] h-[90px]" />
+              <img src={qr} alt="QR" className="w-[60px] h-[60px]" />
             ) : (
-              <div className="w-[90px] h-[90px] border border-black" />
+              <div className="w-[60px] h-[60px] border border-black" />
             )}
-            <div className="border border-black rounded-full px-3 py-0.5 text-[14pt] mt-1">
+            <div className="border border-black rounded-full px-2 py-0.5 mt-1 text-[10pt]">
               {toThaiNumeral(poNumber)}
             </div>
           </div>
@@ -131,14 +131,14 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
           คณะกรรมการจัดทำร่างขอบเขตคุณลักษณะเฉพาะ
         </p>
 
-        <div className="flex flex-col items-center gap-8 mt-10">
+        <div className="flex flex-row justify-around items-start gap-4 mt-10">
           <SignatureBlock name={meta.chair.name} role={meta.chair.role} />
           {meta.committee.map((c, i) => (
             <SignatureBlock key={i} name={c.name} role={c.role} />
           ))}
         </div>
 
-        <div className="doc-bottom mt-8 text-[13pt]">
+        <div className="doc-bottom mt-8">
           <div>{meta.contactLine}</div>
           <div className="flex justify-between">
             <div>{meta.reportDate}</div>
@@ -152,8 +152,8 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
 
 function SignatureBlock({ name, role }: { name: string; role: string }) {
   return (
-    <div className="text-center min-w-[260px]">
-      <div className="mt-1">ลงชื่อ ................................................</div>
+    <div className="text-center flex-1">
+      <div className="mt-1">ลงชื่อ ....................................</div>
       <div className="mt-1">{name}</div>
       <div>{role}</div>
     </div>
