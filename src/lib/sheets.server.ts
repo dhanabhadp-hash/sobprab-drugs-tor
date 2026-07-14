@@ -126,17 +126,24 @@ export async function fetchPurchaseOrderDocument(poNumber: string): Promise<Purc
   const now = Date.now();
   const cached = documentCache.get(cleanPo);
   if (cached && now - cached.updatedAt < FRESH_CACHE_MS) {
-    return cached.value;
+    return withFreshReportDate(cached.value);
   }
 
   const existing = inFlightDocuments.get(cleanPo);
-  if (existing) return existing;
+  if (existing) return existing.then(withFreshReportDate);
 
   const promise = readPurchaseOrderDocument(cleanPo).finally(() => {
     inFlightDocuments.delete(cleanPo);
   });
   inFlightDocuments.set(cleanPo, promise);
-  return promise;
+  return promise.then(withFreshReportDate);
+}
+
+function withFreshReportDate(doc: PurchaseOrderDocument): PurchaseOrderDocument {
+  return {
+    ...doc,
+    meta: { ...doc.meta, reportDate: thaiNow() },
+  };
 }
 
 async function readPurchaseOrderDocument(poNumber: string): Promise<PurchaseOrderDocument> {
@@ -212,26 +219,34 @@ function toThai(n: number): string {
   return String(n).replace(/\d/g, (x) => d[Number(x)]);
 }
 
-function thaiToday(): string {
-  const months = [
-    "มกราคม",
-    "กุมภาพันธ์",
-    "มีนาคม",
-    "เมษายน",
-    "พฤษภาคม",
-    "มิถุนายน",
-    "กรกฎาคม",
-    "สิงหาคม",
-    "กันยายน",
-    "ตุลาคม",
-    "พฤศจิกายน",
-    "ธันวาคม",
-  ];
-  const now = new Date();
-  const day = toThai(now.getDate());
-  const month = months[now.getMonth()];
-  const year = toThai(now.getFullYear() + 543);
-  return `วันที่ออกรายงาน ${day} ${month} ${year}`;
+function thaiNow(baseDate?: Date): string {
+  const d = baseDate ?? new Date();
+  // Extract parts in Asia/Bangkok timezone
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Bangkok",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const day = get("day");
+  const month = get("month");
+  const yearBE = String(Number(get("year")) + 543);
+  const hour = get("hour");
+  const minute = get("minute");
+  return `วันที่ออกรายงาน ${toThai(Number(day))}-${toThai(Number(month))}-${toThai(Number(yearBE))} เวลา ${toThai(Number(hour))}:${minute.replace(/\d/g, (x) => "๐๑๒๓๔๕๖๗๘๙"[Number(x)])} น.`;
+}
+
+function parseMetaDate(input: string): string {
+  const s = input.trim();
+  if (!s) return thaiNow();
+  // Try native Date parse first
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return thaiNow(d);
+  return thaiNow();
 }
 
 const DEFAULT_META: DocMeta = {
@@ -239,7 +254,7 @@ const DEFAULT_META: DocMeta = {
   hospitalSub: "โรงพยาบาลสบปราบ จังหวัดลำปาง",
   contactLine:
     "กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค โรงพยาบาลสบปราบ จังหวัดลำปาง  โทร ๐๕๔ ๒๙๖๐๘๕  งานจัดซื้อ ต่อ ๑๑๒   งานคลังเวชภัณฑ์ยา ต่อ ๑๔๔",
-  reportDate: thaiToday(),
+  reportDate: thaiNow(),
   version: "Version :๒.๐.๖ Update",
   chair: { name: "(นางสาวณัฏฐณิชา  ลาดปาละ)", role: "ประธานกรรมการ" },
   committee: [
@@ -276,11 +291,12 @@ function parseMetaRows(rows: string[][] | undefined): DocMeta {
       ? committeeNames.map((n) => ({ name: wrapName(n), role: "กรรมการ" }))
       : DEFAULT_META.committee;
 
+  const metaDateRaw = multi.get("วันที่ออกรายงาน")?.[0]?.trim();
   return {
     hospitalName: first("hospitalName", DEFAULT_META.hospitalName),
     hospitalSub: first("hospitalSub", DEFAULT_META.hospitalSub),
     contactLine: first("contactLine", DEFAULT_META.contactLine),
-    reportDate: first("วันที่ออกรายงาน", DEFAULT_META.reportDate),
+    reportDate: metaDateRaw && metaDateRaw !== "-" ? parseMetaDate(metaDateRaw) : thaiNow(),
     version: first("version", DEFAULT_META.version),
     chair: {
       name: chairName ? wrapName(chairName) : DEFAULT_META.chair.name,
