@@ -72,31 +72,46 @@ const DEFAULT_META: DocMeta = {
 
 function parseMetaRows(rows: string[][] | undefined): DocMeta {
   if (!rows || rows.length === 0) return DEFAULT_META;
-  const map = new Map<string, string>();
+  // Build a multi-map: key -> list of values (rows may share the same key,
+  // e.g. multiple "กรรมการ" rows). Trim keys/values and ignore blanks and
+ // an optional header row like ["key","value"].
+  const multi = new Map<string, string[]>();
   for (const r of rows) {
-    if (r && r[0]) map.set(String(r[0]).trim(), String(r[1] ?? "").trim());
+    if (!r || !r[0]) continue;
+    const k = String(r[0]).trim();
+    const v = String(r[1] ?? "").trim();
+    if (!k || k.toLowerCase() === "key") continue;
+    const list = multi.get(k) ?? [];
+    list.push(v);
+    multi.set(k, list);
   }
-  const g = (k: string, d: string) => map.get(k) || d;
+  const first = (k: string, d: string) => {
+    const list = multi.get(k);
+    const v = list && list[0];
+    return v && v !== "-" ? v : d;
+  };
+  const wrapName = (n: string) =>
+    n.startsWith("(") ? n : `(${n})`;
+
+  const chairName = multi.get("ประธานกรรมการ")?.[0]?.trim();
+  const committeeNames = (multi.get("กรรมการ") ?? []).filter(Boolean);
+
+  const committee =
+    committeeNames.length > 0
+      ? committeeNames.map((n) => ({ name: wrapName(n), role: "กรรมการ" }))
+      : DEFAULT_META.committee;
+
   return {
-    hospitalName: g("hospitalName", DEFAULT_META.hospitalName),
-    hospitalSub: g("hospitalSub", DEFAULT_META.hospitalSub),
-    contactLine: g("contactLine", DEFAULT_META.contactLine),
-    reportDate: g("reportDate", DEFAULT_META.reportDate),
-    version: g("version", DEFAULT_META.version),
+    hospitalName: first("hospitalName", DEFAULT_META.hospitalName),
+    hospitalSub: first("hospitalSub", DEFAULT_META.hospitalSub),
+    contactLine: first("contactLine", DEFAULT_META.contactLine),
+    reportDate: first("วันที่ออกรายงาน", DEFAULT_META.reportDate),
+    version: first("version", DEFAULT_META.version),
     chair: {
-      name: g("chairName", DEFAULT_META.chair.name),
-      role: g("chairRole", DEFAULT_META.chair.role),
+      name: chairName ? wrapName(chairName) : DEFAULT_META.chair.name,
+      role: "ประธานกรรมการ",
     },
-    committee: [
-      {
-        name: g("committee1Name", DEFAULT_META.committee[0].name),
-        role: g("committee1Role", DEFAULT_META.committee[0].role),
-      },
-      {
-        name: g("committee2Name", DEFAULT_META.committee[1].name),
-        role: g("committee2Role", DEFAULT_META.committee[1].role),
-      },
-    ],
+    committee,
   };
 }
 
