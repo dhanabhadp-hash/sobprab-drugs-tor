@@ -1,6 +1,8 @@
 const SPREADSHEET_ID = "176wjlrsGNQHq5SXArudYXVgPst79TY8noirRevfXqYA";
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
 
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
 const FRESH_CACHE_MS = 10 * 60 * 1000;
 const STALE_CACHE_MS = 60 * 60 * 1000;
 const MAX_SHEET_ROWS = 500;
@@ -117,7 +119,72 @@ export async function fetchPurchaseOrderList(): Promise<string[]> {
     return uniq;
   } catch (error) {
     console.error(error);
-    return poListCache.value;
+    if (poListCache.value.length > 0) return poListCache.value;
+    return readCachedPoNumbers();
+  }
+}
+
+/* ---------- Persistent cache (Lovable Cloud) ---------- */
+
+async function readCachedPoNumbers(): Promise<string[]> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("po_document_cache")
+      .select("po_number")
+      .order("last_accessed_at", { ascending: false })
+      .limit(500);
+    if (error) throw error;
+    return (data ?? []).map((r: { po_number: string }) => r.po_number);
+  } catch (e) {
+    console.error("readCachedPoNumbers failed", e);
+    return [];
+  }
+}
+
+async function readCachedDocument(poNumber: string): Promise<PurchaseOrderDocument | null> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("po_document_cache")
+      .select("po_number, items, meta")
+      .eq("po_number", poNumber)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return {
+      poNumber: data.po_number as string,
+      items: (data.items as DrugItem[]) ?? [],
+      meta: { ...DEFAULT_META, ...((data.meta as Partial<DocMeta>) ?? {}) },
+    };
+  } catch (e) {
+    console.error("readCachedDocument failed", e);
+    return null;
+  }
+}
+
+async function saveCachedDocument(doc: PurchaseOrderDocument): Promise<void> {
+  if (!doc.poNumber || doc.items.length === 0) return;
+  try {
+    const { data } = await supabaseAdmin
+      .from("po_document_cache")
+      .select("access_count")
+      .eq("po_number", doc.poNumber)
+      .maybeSingle();
+    const nextCount = ((data?.access_count as number | undefined) ?? 0) + 1;
+    const nowIso = new Date().toISOString();
+    await supabaseAdmin.from("po_document_cache").upsert(
+      {
+        po_number: doc.poNumber,
+        items: doc.items,
+        meta: doc.meta,
+        item_count: doc.items.length,
+        access_count: nextCount,
+        last_accessed_at: nowIso,
+        updated_at: nowIso,
+      },
+      { onConflict: "po_number" },
+    );
+  } catch (e) {
+    console.error("saveCachedDocument failed", e);
   }
 }
 
@@ -156,11 +223,17 @@ async function readPurchaseOrderDocument(poNumber: string): Promise<PurchaseOrde
 
     const document = buildPurchaseOrderDocument(poNumber, poRows, metaRows);
     documentCache.set(poNumber, { value: document, updatedAt: Date.now() });
+    void saveCachedDocument(document);
     return document;
   } catch (error) {
     console.error(error);
     if (cached && Date.now() - cached.updatedAt < STALE_CACHE_MS) {
       return cached.value;
+    }
+    const persisted = await readCachedDocument(poNumber);
+    if (persisted) {
+      documentCache.set(poNumber, { value: persisted, updatedAt: Date.now() });
+      return persisted;
     }
     return {
       poNumber,
