@@ -203,6 +203,16 @@ export async function fetchPurchaseOrderDocument(poNumber: string): Promise<Purc
     inFlightDocuments.delete(cleanPo);
   });
   inFlightDocuments.set(cleanPo, promise);
+
+  // Fast path: serve the saved copy from the database while refreshing in background.
+  if (!cached) {
+    const persisted = await readCachedDocument(cleanPo);
+    if (persisted && persisted.items.length > 0) {
+      promise.catch(() => {});
+      return withFreshReportDate(persisted);
+    }
+  }
+
   return promise.then(withFreshReportDate);
 }
 
