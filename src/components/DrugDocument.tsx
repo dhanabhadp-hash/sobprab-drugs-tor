@@ -25,11 +25,11 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
     <div className="thai-doc doc-page">
       {/* HEADER */}
       <header className="mb-2">
-        <div className="grid grid-cols-[60px_1fr_70px] items-center gap-2">
+        <div className="grid grid-cols-[110px_1fr_70px] items-center gap-2">
           <img
             src={logoHospital}
             alt="โรงพยาบาลสบปราบ"
-            className="w-[60px] h-auto object-contain"
+            className="w-[110px] max-h-[52px] h-auto object-contain object-left"
           />
           <div className="text-center leading-tight">
             <div className="doc-title font-semibold whitespace-nowrap">
