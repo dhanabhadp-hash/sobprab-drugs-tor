@@ -152,8 +152,8 @@ async function readCachedDocument(poNumber: string): Promise<PurchaseOrderDocume
     if (!data) return null;
     return {
       poNumber: data.po_number as string,
-      items: (data.items as DrugItem[]) ?? [],
-      meta: { ...DEFAULT_META, ...((data.meta as Partial<DocMeta>) ?? {}) },
+      items: (data.items as unknown as DrugItem[]) ?? [],
+      meta: { ...DEFAULT_META, ...((data.meta as unknown as Partial<DocMeta>) ?? {}) },
     };
   } catch (e) {
     console.error("readCachedDocument failed", e);
@@ -174,8 +174,8 @@ async function saveCachedDocument(doc: PurchaseOrderDocument): Promise<void> {
     await supabaseAdmin.from("po_document_cache").upsert(
       {
         po_number: doc.poNumber,
-        items: doc.items,
-        meta: doc.meta,
+        items: doc.items as unknown as never,
+        meta: doc.meta as unknown as never,
         item_count: doc.items.length,
         access_count: nextCount,
         last_accessed_at: nowIso,
