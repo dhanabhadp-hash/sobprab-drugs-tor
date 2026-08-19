@@ -14,7 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      po_document_cache: {
+        Row: {
+          access_count: number
+          created_at: string
+          item_count: number
+          items: Json
+          last_accessed_at: string
+          meta: Json
+          po_number: string
+          updated_at: string
+        }
+        Insert: {
+          access_count?: number
+          created_at?: string
+          item_count?: number
+          items?: Json
+          last_accessed_at?: string
+          meta?: Json
+          po_number: string
+          updated_at?: string
+        }
+        Update: {
+          access_count?: number
+          created_at?: string
+          item_count?: number
+          items?: Json
+          last_accessed_at?: string
+          meta?: Json
+          po_number?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
