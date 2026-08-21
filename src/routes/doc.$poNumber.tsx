@@ -10,11 +10,14 @@ const poQuery = (poNumber: string) =>
   queryOptions({
     queryKey: ["po", poNumber],
     queryFn: () => getPurchaseOrder({ data: { poNumber } }),
-    staleTime: 10 * 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always" as const,
     retry: 3,
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
+    retryDelay: (attempt: number) => Math.min(1000 * 2 ** attempt, 5000),
   });
+
 
 export const Route = createFileRoute("/doc/$poNumber")({
   head: ({ params }) => ({
