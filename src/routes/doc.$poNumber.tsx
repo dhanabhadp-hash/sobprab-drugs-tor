@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { getPurchaseOrder } from "@/lib/sheets.functions";
 import { DrugDocument } from "@/components/DrugDocument";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ function DocPage() {
   const { poNumber } = Route.useParams();
   const { data, isFetching, dataUpdatedAt } = useSuspenseQuery(poQuery(poNumber));
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 });
 
   useEffect(() => {
