@@ -3,7 +3,9 @@ const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-const FRESH_CACHE_MS = 10 * 60 * 1000;
+/** How long a snapshot is considered current (served without hitting Sheets). */
+const FRESH_CACHE_MS = 30 * 1000;
+/** How long a snapshot may still be served while a refresh runs / fails. */
 const STALE_CACHE_MS = 60 * 60 * 1000;
 const MAX_SHEET_ROWS = 500;
 const MAX_RETRIES = 3;
@@ -35,6 +37,11 @@ export interface PurchaseOrderDocument {
   meta: DocMeta;
 }
 
+interface Workbook {
+  poRows: string[][];
+  metaRows: string[][] | undefined;
+}
+
 class SheetsError extends Error {
   status: number;
 
@@ -45,12 +52,7 @@ class SheetsError extends Error {
   }
 }
 
-const poListCache: { value: string[]; updatedAt: number } = {
-  value: [],
-  updatedAt: 0,
-};
-const documentCache = new Map<string, { value: PurchaseOrderDocument; updatedAt: number }>();
-const inFlightDocuments = new Map<string, Promise<PurchaseOrderDocument>>();
+/* ---------------- Sheets HTTP ---------------- */
 
 async function sheetsFetch(path: string): Promise<any> {
   const lovableKey = process.env.LOVABLE_API_KEY;
@@ -73,14 +75,13 @@ async function sheetsFetch(path: string): Promise<any> {
 
       const body = await res.text();
       const err = new SheetsError(res.status, body);
-      // Only retry on transient errors
       if (res.status === 429 || res.status >= 500) {
         lastErr = err;
         const retryAfter = Number(res.headers.get("retry-after"));
         const delay =
           Number.isFinite(retryAfter) && retryAfter > 0
             ? retryAfter * 1000
-            : Math.min(500 * Math.pow(2, attempt), 4000);
+            : Math.min(800 * Math.pow(2, attempt), 6000);
         if (attempt < MAX_RETRIES) {
           await sleep(delay);
           continue;
@@ -91,7 +92,7 @@ async function sheetsFetch(path: string): Promise<any> {
       if (e instanceof SheetsError) throw e;
       lastErr = e;
       if (attempt < MAX_RETRIES) {
-        await sleep(Math.min(500 * Math.pow(2, attempt), 4000));
+        await sleep(Math.min(800 * Math.pow(2, attempt), 6000));
         continue;
       }
       throw e;
@@ -100,28 +101,114 @@ async function sheetsFetch(path: string): Promise<any> {
   throw lastErr instanceof Error ? lastErr : new Error("Sheets fetch failed");
 }
 
-export async function fetchPurchaseOrderList(): Promise<string[]> {
+/* -------- One shared workbook snapshot for the whole app -------- */
+
+let workbookCache: { value: Workbook; updatedAt: number } | null = null;
+let workbookInFlight: Promise<Workbook> | null = null;
+
+async function readWorkbook(): Promise<Workbook> {
+  const poRange = `PO!A2:F${MAX_SHEET_ROWS + 1}`;
+  const params = new URLSearchParams();
+  params.append("ranges", poRange);
+  params.append("ranges", "META!A1:B50");
+
+  let res: any;
+  try {
+    res = await sheetsFetch(`/spreadsheets/${SPREADSHEET_ID}/values:batchGet?${params.toString()}`);
+  } catch (error) {
+    if (error instanceof SheetsError && error.status === 400) {
+      res = await sheetsFetch(
+        `/spreadsheets/${SPREADSHEET_ID}/values:batchGet?ranges=${encodeURIComponent(poRange)}`,
+      );
+    } else {
+      throw error;
+    }
+  }
+
+  const ranges = res?.valueRanges ?? [];
+  const workbook: Workbook = {
+    poRows: ranges[0]?.values ?? [],
+    metaRows: ranges[1]?.values,
+  };
+  workbookCache = { value: workbook, updatedAt: Date.now() };
+  return workbook;
+}
+
+/**
+ * Returns the workbook, refreshing from Google Sheets whenever the snapshot is
+ * older than FRESH_CACHE_MS. Concurrent callers share a single API request, so
+ * the PO list and every document view cost at most one read per window.
+ */
+async function getWorkbook(force = false): Promise<Workbook | null> {
   const now = Date.now();
-  if (poListCache.value.length > 0 && now - poListCache.updatedAt < FRESH_CACHE_MS) {
-    return poListCache.value;
+  const cached = workbookCache;
+  if (!force && cached && now - cached.updatedAt < FRESH_CACHE_MS) return cached.value;
+
+  if (!workbookInFlight) {
+    workbookInFlight = readWorkbook().finally(() => {
+      workbookInFlight = null;
+    });
   }
 
   try {
-    const data = await sheetsFetch(
-      `/spreadsheets/${SPREADSHEET_ID}/values/PO!A2:A${MAX_SHEET_ROWS + 1}?majorDimension=COLUMNS`,
-    );
-    const col: string[] = data?.values?.[0] ?? [];
-    const uniq = Array.from(
-      new Set(col.map((v) => String(v ?? "").trim()).filter(Boolean)),
-    );
-    poListCache.value = uniq;
-    poListCache.updatedAt = now;
-    return uniq;
-  } catch (error) {
-    console.error(error);
-    if (poListCache.value.length > 0) return poListCache.value;
-    return readCachedPoNumbers();
+    return await workbookInFlight;
+  } catch (e) {
+    console.error("readWorkbook failed", e);
+    if (cached && now - cached.updatedAt < STALE_CACHE_MS) return cached.value;
+    return null;
   }
+}
+
+function normalizePo(value: unknown): string {
+  return String(value ?? "")
+    .replace(/[\s\u00a0\u200b]/g, "")
+    .trim();
+}
+
+/* ---------------- Public API ---------------- */
+
+export async function fetchPurchaseOrderList(): Promise<string[]> {
+  const workbook = await getWorkbook();
+  if (!workbook) return readCachedPoNumbers();
+
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const row of workbook.poRows) {
+    const raw = String(row?.[0] ?? "").trim();
+    if (!raw) continue;
+    const key = normalizePo(raw);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    list.push(raw);
+  }
+  if (list.length === 0) return readCachedPoNumbers();
+  return list;
+}
+
+export async function fetchPurchaseOrderDocument(
+  poNumber: string,
+  options: { force?: boolean } = {},
+): Promise<PurchaseOrderDocument> {
+  const cleanPo = String(poNumber ?? "").trim();
+  const workbook = await getWorkbook(options.force);
+
+  if (workbook) {
+    const document = buildPurchaseOrderDocument(cleanPo, workbook.poRows, workbook.metaRows);
+    if (document.items.length > 0) {
+      void saveCachedDocument(document);
+      return withFreshReportDate(document);
+    }
+    // No rows matched: the PO may have been removed from the sheet, but prefer
+    // the last known good copy over showing an empty document.
+    const persisted = await readCachedDocument(cleanPo);
+    if (persisted && persisted.items.length > 0) return withFreshReportDate(persisted);
+    return withFreshReportDate(document);
+  }
+
+  // Sheets unreachable: fall back to the saved copy in the database.
+  const persisted = await readCachedDocument(cleanPo);
+  if (persisted) return withFreshReportDate(persisted);
+  return withFreshReportDate({ poNumber: cleanPo, items: [], meta: DEFAULT_META });
 }
 
 /* ---------- Persistent cache (Lovable Cloud) ---------- */
@@ -188,34 +275,6 @@ async function saveCachedDocument(doc: PurchaseOrderDocument): Promise<void> {
   }
 }
 
-export async function fetchPurchaseOrderDocument(poNumber: string): Promise<PurchaseOrderDocument> {
-  const cleanPo = String(poNumber ?? "").trim();
-  const now = Date.now();
-  const cached = documentCache.get(cleanPo);
-  if (cached && now - cached.updatedAt < FRESH_CACHE_MS) {
-    return withFreshReportDate(cached.value);
-  }
-
-  const existing = inFlightDocuments.get(cleanPo);
-  if (existing) return existing.then(withFreshReportDate);
-
-  const promise = readPurchaseOrderDocument(cleanPo).finally(() => {
-    inFlightDocuments.delete(cleanPo);
-  });
-  inFlightDocuments.set(cleanPo, promise);
-
-  // Fast path: serve the saved copy from the database while refreshing in background.
-  if (!cached) {
-    const persisted = await readCachedDocument(cleanPo);
-    if (persisted && persisted.items.length > 0) {
-      promise.catch(() => {});
-      return withFreshReportDate(persisted);
-    }
-  }
-
-  return promise.then(withFreshReportDate);
-}
-
 function withFreshReportDate(doc: PurchaseOrderDocument): PurchaseOrderDocument {
   return {
     ...doc,
@@ -223,71 +282,24 @@ function withFreshReportDate(doc: PurchaseOrderDocument): PurchaseOrderDocument 
   };
 }
 
-async function readPurchaseOrderDocument(poNumber: string): Promise<PurchaseOrderDocument> {
-  const cached = documentCache.get(poNumber);
-  try {
-    const res = await fetchDocumentRanges();
-    const ranges = res?.valueRanges ?? [];
-    const poRows: string[][] = ranges[0]?.values ?? [];
-    const metaRows: string[][] = ranges[1]?.values;
-
-    const document = buildPurchaseOrderDocument(poNumber, poRows, metaRows);
-    documentCache.set(poNumber, { value: document, updatedAt: Date.now() });
-    void saveCachedDocument(document);
-    return document;
-  } catch (error) {
-    console.error(error);
-    if (cached && Date.now() - cached.updatedAt < STALE_CACHE_MS) {
-      return cached.value;
-    }
-    const persisted = await readCachedDocument(poNumber);
-    if (persisted) {
-      documentCache.set(poNumber, { value: persisted, updatedAt: Date.now() });
-      return persisted;
-    }
-    return {
-      poNumber,
-      items: [],
-      meta: DEFAULT_META,
-    };
-  }
-}
-
-async function fetchDocumentRanges(): Promise<any> {
-  const poRange = `PO!A2:F${MAX_SHEET_ROWS + 1}`;
-  const params = new URLSearchParams();
-  params.append("ranges", poRange);
-  params.append("ranges", "META!A1:B50");
-
-  try {
-    return await sheetsFetch(
-      `/spreadsheets/${SPREADSHEET_ID}/values:batchGet?${params.toString()}`,
-    );
-  } catch (error) {
-    if (error instanceof SheetsError && error.status === 400) {
-      return sheetsFetch(
-        `/spreadsheets/${SPREADSHEET_ID}/values:batchGet?ranges=${encodeURIComponent(poRange)}`,
-      );
-    }
-    throw error;
-  }
-}
-
 function buildPurchaseOrderDocument(
   poNumber: string,
   poRows: string[][],
   metaRows: string[][] | undefined,
 ): PurchaseOrderDocument {
+  const target = normalizePo(poNumber);
   const items: DrugItem[] = [];
   for (const row of poRows) {
     if (!row || !row[0]) continue;
-    if (String(row[0]).trim() !== poNumber) continue;
-    items.push({
+    if (normalizePo(row[0]) !== target) continue;
+    const item: DrugItem = {
       name: String(row[2] ?? "").trim(),
       form: String(row[3] ?? "").trim(),
       strength: String(row[4] ?? "").trim(),
       spec: String(row[5] ?? "").trim(),
-    });
+    };
+    if (!item.name && !item.form && !item.strength && !item.spec) continue;
+    items.push(item);
   }
 
   return {
@@ -304,7 +316,6 @@ function toThai(n: number): string {
 
 function thaiNow(baseDate?: Date): string {
   const d = baseDate ?? new Date();
-  // Extract parts in Asia/Bangkok timezone
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Bangkok",
     day: "2-digit",
@@ -326,7 +337,6 @@ function thaiNow(baseDate?: Date): string {
 function parseMetaDate(input: string): string {
   const s = input.trim();
   if (!s) return thaiNow();
-  // Try native Date parse first
   const d = new Date(s);
   if (!isNaN(d.getTime())) return thaiNow(d);
   return thaiNow();

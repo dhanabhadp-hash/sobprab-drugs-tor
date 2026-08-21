@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { getPurchaseOrder } from "@/lib/sheets.functions";
 import { DrugDocument } from "@/components/DrugDocument";
 import { Button } from "@/components/ui/button";
@@ -10,11 +10,14 @@ const poQuery = (poNumber: string) =>
   queryOptions({
     queryKey: ["po", poNumber],
     queryFn: () => getPurchaseOrder({ data: { poNumber } }),
-    staleTime: 10 * 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 60 * 60 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: "always" as const,
     retry: 3,
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
+    retryDelay: (attempt: number) => Math.min(1000 * 2 ** attempt, 5000),
   });
+
 
 export const Route = createFileRoute("/doc/$poNumber")({
   head: ({ params }) => ({
@@ -48,6 +51,7 @@ function DocPage() {
   const { poNumber } = Route.useParams();
   const { data, isFetching, dataUpdatedAt } = useSuspenseQuery(poQuery(poNumber));
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [pageInfo, setPageInfo] = useState({ current: 1, total: 1 });
 
   useEffect(() => {
@@ -105,9 +109,21 @@ function DocPage() {
             </span>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
-              <RefreshCw className="w-4 h-4 mr-1" /> รีเฟรช
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isFetching}
+              onClick={async () => {
+                const fresh = await getPurchaseOrder({
+                  data: { poNumber, force: true },
+                });
+                queryClient.setQueryData(["po", poNumber], fresh);
+                router.invalidate();
+              }}
+            >
+              <RefreshCw className={`w-4 h-4 mr-1 ${isFetching ? "animate-spin" : ""}`} /> รีเฟรช
             </Button>
+
             <Button size="sm" onClick={() => window.print()}>
               <Printer className="w-4 h-4 mr-1" /> พิมพ์ / Export PDF
             </Button>
