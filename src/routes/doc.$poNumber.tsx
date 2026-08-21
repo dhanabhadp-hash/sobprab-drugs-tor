@@ -108,9 +108,21 @@ function DocPage() {
             </span>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => router.invalidate()}>
-              <RefreshCw className="w-4 h-4 mr-1" /> รีเฟรช
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isFetching}
+              onClick={async () => {
+                const fresh = await getPurchaseOrder({
+                  data: { poNumber, force: true },
+                });
+                queryClient.setQueryData(["po", poNumber], fresh);
+                router.invalidate();
+              }}
+            >
+              <RefreshCw className={`w-4 h-4 mr-1 ${isFetching ? "animate-spin" : ""}`} /> รีเฟรช
             </Button>
+
             <Button size="sm" onClick={() => window.print()}>
               <Printer className="w-4 h-4 mr-1" /> พิมพ์ / Export PDF
             </Button>
