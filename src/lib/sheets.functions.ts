@@ -13,7 +13,10 @@ export const listPurchaseOrders = createServerFn({ method: "GET" }).handler(
 );
 
 export const getPurchaseOrder = createServerFn({ method: "GET" })
-  .inputValidator((data: { poNumber: string }) => ({
+  .inputValidator((data: { poNumber: string; force?: boolean }) => ({
     poNumber: String(data.poNumber ?? "").trim(),
+    force: Boolean(data.force),
   }))
-  .handler(async ({ data }) => fetchPurchaseOrderDocument(data.poNumber));
+  .handler(async ({ data }) =>
+    fetchPurchaseOrderDocument(data.poNumber, { force: data.force }),
+  );
