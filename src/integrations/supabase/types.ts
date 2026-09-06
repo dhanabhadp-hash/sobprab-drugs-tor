@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      doc_settings: {
+        Row: {
+          created_at: string
+          id: string
+          setting_key: string
+          setting_value: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          setting_key: string
+          setting_value?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          setting_key?: string
+          setting_value?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      drug_catalog: {
+        Row: {
+          created_at: string
+          form: string
+          id: string
+          match_key: string
+          name: string
+          source: string
+          spec: string
+          strength: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          form?: string
+          id?: string
+          match_key: string
+          name?: string
+          source?: string
+          spec?: string
+          strength?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          form?: string
+          id?: string
+          match_key?: string
+          name?: string
+          source?: string
+          spec?: string
+          strength?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       po_document_cache: {
         Row: {
           access_count: number
@@ -43,6 +106,80 @@ export type Database = {
           last_accessed_at?: string
           meta?: Json
           po_number?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      po_items: {
+        Row: {
+          created_at: string
+          form: string
+          id: string
+          match_key: string
+          matched: boolean
+          name: string
+          po_number: string
+          seq: number
+          spec: string
+          strength: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          form?: string
+          id?: string
+          match_key?: string
+          matched?: boolean
+          name?: string
+          po_number: string
+          seq?: number
+          spec?: string
+          strength?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          form?: string
+          id?: string
+          match_key?: string
+          matched?: boolean
+          name?: string
+          po_number?: string
+          seq?: number
+          spec?: string
+          strength?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "po_items_po_number_fkey"
+            columns: ["po_number"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["po_number"]
+          },
+        ]
+      }
+      purchase_orders: {
+        Row: {
+          created_at: string
+          item_count: number
+          po_number: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          item_count?: number
+          po_number: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          item_count?: number
+          po_number?: string
+          title?: string
           updated_at?: string
         }
         Relationships: []
