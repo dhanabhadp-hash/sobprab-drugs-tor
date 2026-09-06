@@ -1,0 +1,325 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export interface DrugItem {
+  id?: string;
+  name: string;
+  form: string;
+  strength: string;
+  spec: string;
+  matched?: boolean;
+}
+
+export interface DocMeta {
+  hospitalName: string;
+  hospitalSub: string;
+  contactLine: string;
+  reportDate: string;
+  version: string;
+  chair: { name: string; role: string };
+  committee: Array<{ name: string; role: string }>;
+}
+
+export interface PurchaseOrderDocument {
+  poNumber: string;
+  items: DrugItem[];
+  meta: DocMeta;
+}
+
+export interface ImportRow {
+  po: string;
+  key?: string;
+  name?: string;
+  form?: string;
+  strength?: string;
+  spec?: string;
+}
+
+export function normalizeKey(value: unknown): string {
+  return String(value ?? "")
+    .replace(/\s+/g, "")
+    .replace(/[\u00a0\u200b]/g, "")
+    .toLowerCase();
+}
+
+export function normalizePo(value: unknown): string {
+  return String(value ?? "")
+    .replace(/[\s\u00a0\u200b]/g, "")
+    .trim();
+}
+
+/* ---------------- Reads ---------------- */
+
+export async function fetchPurchaseOrderList(): Promise<string[]> {
+  const { data, error } = await supabaseAdmin
+    .from("purchase_orders")
+    .select("po_number")
+    .order("updated_at", { ascending: false })
+    .limit(1000);
+  if (error) throw error;
+  return (data ?? []).map((r: { po_number: string }) => r.po_number);
+}
+
+export async function fetchPurchaseOrderDocument(
+  poNumber: string,
+): Promise<PurchaseOrderDocument> {
+  const po = normalizePo(poNumber);
+  const [{ data: rows, error }, meta] = await Promise.all([
+    supabaseAdmin
+      .from("po_items")
+      .select("id, name, form, strength, spec, matched, seq")
+      .eq("po_number", po)
+      .order("seq", { ascending: true }),
+    fetchDocMeta(),
+  ]);
+  if (error) throw error;
+
+  const items: DrugItem[] = (rows ?? []).map((r) => ({
+    id: r.id as string,
+    name: (r.name as string) ?? "",
+    form: (r.form as string) ?? "",
+    strength: (r.strength as string) ?? "",
+    spec: (r.spec as string) ?? "",
+    matched: Boolean(r.matched),
+  }));
+
+  return { poNumber: po, items, meta };
+}
+
+export async function fetchDocMeta(): Promise<DocMeta> {
+  let rows: Array<{ setting_key: string; setting_value: string; sort_order: number }> = [];
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("doc_settings")
+      .select("setting_key, setting_value, sort_order")
+      .order("sort_order", { ascending: true });
+    if (error) throw error;
+    rows = (data ?? []) as typeof rows;
+  } catch (e) {
+    console.error("fetchDocMeta failed", e);
+  }
+
+  const multi = new Map<string, string[]>();
+  for (const r of rows) {
+    const k = String(r.setting_key ?? "").trim();
+    const v = String(r.setting_value ?? "").trim();
+    if (!k) continue;
+    const list = multi.get(k) ?? [];
+    list.push(v);
+    multi.set(k, list);
+  }
+
+  const first = (k: string, d: string) => {
+    const v = multi.get(k)?.[0];
+    return v && v !== "-" ? v : d;
+  };
+  const wrapName = (n: string) => (n.startsWith("(") ? n : `(${n})`);
+
+  const chairName = multi.get("ประธานกรรมการ")?.[0]?.trim();
+  const committeeNames = (multi.get("กรรมการ") ?? []).filter(Boolean);
+
+  return {
+    hospitalName: first("hospitalName", DEFAULT_META.hospitalName),
+    hospitalSub: first("hospitalSub", DEFAULT_META.hospitalSub),
+    contactLine: first("contactLine", DEFAULT_META.contactLine),
+    reportDate: thaiNow(),
+    version: first("version", first("version ", DEFAULT_META.version)),
+    chair: {
+      name: chairName ? wrapName(chairName) : DEFAULT_META.chair.name,
+      role: "ประธานกรรมการ",
+    },
+    committee:
+      committeeNames.length > 0
+        ? committeeNames.map((n) => ({ name: wrapName(n), role: "กรรมการ" }))
+        : DEFAULT_META.committee,
+  };
+}
+
+export async function searchCatalog(query: string, limit = 20) {
+  const q = String(query ?? "").trim();
+  let req = supabaseAdmin
+    .from("drug_catalog")
+    .select("id, match_key, name, form, strength, spec")
+    .order("name", { ascending: true })
+    .limit(limit);
+  if (q) req = req.or(`name.ilike.%${q}%,match_key.ilike.%${q}%`);
+  const { data, error } = await req;
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function countCatalog(): Promise<number> {
+  const { count, error } = await supabaseAdmin
+    .from("drug_catalog")
+    .select("id", { count: "exact", head: true });
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/* ---------------- Writes ---------------- */
+
+export interface ImportResult {
+  poNumbers: string[];
+  total: number;
+  matched: number;
+  unmatched: number;
+}
+
+export async function importRows(rows: ImportRow[]): Promise<ImportResult> {
+  const grouped = new Map<string, ImportRow[]>();
+  for (const raw of rows) {
+    const po = normalizePo(raw.po);
+    if (!po) continue;
+    const list = grouped.get(po) ?? [];
+    list.push(raw);
+    grouped.set(po, list);
+  }
+  if (grouped.size === 0) throw new Error("ไม่พบเลขคำสั่งซื้อในไฟล์ที่นำเข้า");
+
+  // Load the catalog once and match in memory.
+  const { data: catalog, error: catErr } = await supabaseAdmin
+    .from("drug_catalog")
+    .select("match_key, name, form, strength, spec")
+    .limit(5000);
+  if (catErr) throw catErr;
+  const byKey = new Map<string, (typeof catalog)[number]>();
+  for (const c of catalog ?? []) byKey.set(normalizeKey(c.match_key), c);
+
+  let matched = 0;
+  let total = 0;
+
+  for (const [po, list] of grouped) {
+    const { error: poErr } = await supabaseAdmin
+      .from("purchase_orders")
+      .upsert({ po_number: po, item_count: list.length }, { onConflict: "po_number" });
+    if (poErr) throw poErr;
+
+    await supabaseAdmin.from("po_items").delete().eq("po_number", po);
+
+    const items = list.map((raw, i) => {
+      const key =
+        normalizeKey(raw.key) ||
+        normalizeKey(`${raw.name ?? ""}${raw.strength ?? ""}${raw.form ?? ""}`);
+      const hit = key ? byKey.get(key) : undefined;
+      const isMatched = Boolean(hit);
+      if (isMatched) matched++;
+      total++;
+      return {
+        po_number: po,
+        seq: i + 1,
+        match_key: key,
+        name: (raw.name ?? "").trim() || hit?.name || "",
+        form: (raw.form ?? "").trim() || hit?.form || "",
+        strength: (raw.strength ?? "").trim() || hit?.strength || "",
+        spec: (raw.spec ?? "").trim() || hit?.spec || "",
+        matched: isMatched,
+      };
+    });
+
+    const { error: itemErr } = await supabaseAdmin.from("po_items").insert(items);
+    if (itemErr) throw itemErr;
+  }
+
+  return {
+    poNumbers: [...grouped.keys()],
+    total,
+    matched,
+    unmatched: total - matched,
+  };
+}
+
+export async function updateItem(input: {
+  id: string;
+  name: string;
+  form: string;
+  strength: string;
+  spec: string;
+  saveToCatalog?: boolean;
+}): Promise<void> {
+  const patch = {
+    name: input.name.trim(),
+    form: input.form.trim(),
+    strength: input.strength.trim(),
+    spec: input.spec.trim(),
+    matched: Boolean(input.spec.trim()),
+  };
+  const { data, error } = await supabaseAdmin
+    .from("po_items")
+    .update(patch)
+    .eq("id", input.id)
+    .select("match_key")
+    .maybeSingle();
+  if (error) throw error;
+
+  if (input.saveToCatalog) {
+    const key =
+      normalizeKey(data?.match_key) ||
+      normalizeKey(`${patch.name}${patch.strength}${patch.form}`);
+    if (key) {
+      const { error: upErr } = await supabaseAdmin.from("drug_catalog").upsert(
+        { match_key: key, ...patch, source: "manual" },
+        { onConflict: "match_key" },
+      );
+      if (upErr) throw upErr;
+      await supabaseAdmin.from("po_items").update({ match_key: key }).eq("id", input.id);
+    }
+  }
+}
+
+export async function deleteItem(id: string): Promise<void> {
+  const { error } = await supabaseAdmin.from("po_items").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function addItem(poNumber: string): Promise<void> {
+  const po = normalizePo(poNumber);
+  const { data } = await supabaseAdmin
+    .from("po_items")
+    .select("seq")
+    .eq("po_number", po)
+    .order("seq", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const nextSeq = ((data?.seq as number | undefined) ?? 0) + 1;
+  const { error } = await supabaseAdmin
+    .from("po_items")
+    .insert({ po_number: po, seq: nextSeq });
+  if (error) throw error;
+}
+
+/* ---------------- Thai date helpers ---------------- */
+
+function toThai(n: number): string {
+  const d = "๐๑๒๓๔๕๖๗๘๙";
+  return String(n).replace(/\d/g, (x) => d[Number(x)]!);
+}
+
+function thaiNow(baseDate?: Date): string {
+  const d = baseDate ?? new Date();
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Bangkok",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const yearBE = String(Number(get("year")) + 543);
+  const minute = get("minute").replace(/\d/g, (x) => "๐๑๒๓๔๕๖๗๘๙"[Number(x)]!);
+  return `วันที่ออกรายงาน ${toThai(Number(get("day")))}-${toThai(Number(get("month")))}-${toThai(Number(yearBE))} เวลา ${toThai(Number(get("hour")))}:${minute} น.`;
+}
+
+const DEFAULT_META: DocMeta = {
+  hospitalName: "โรงพยาบาลสบปราบ",
+  hospitalSub: "โรงพยาบาลสบปราบ จังหวัดลำปาง",
+  contactLine:
+    "กลุ่มงานเภสัชกรรมและคุ้มครองผู้บริโภค โรงพยาบาลสบปราบ จังหวัดลำปาง  โทร ๐๕๔ ๒๙๖๐๘๕  งานจัดซื้อ ต่อ ๑๑๒   งานคลังเวชภัณฑ์ยา ต่อ ๑๔๔",
+  reportDate: thaiNow(),
+  version: "Version :๒.๐.๖ Update",
+  chair: { name: "(นางสาวณัฏฐณิชา  ลาดปาละ)", role: "ประธานกรรมการ" },
+  committee: [
+    { name: "(นางปริยากร  หล้าภู่)", role: "กรรมการ" },
+    { name: "(นางรุ่งนภา  ถึงทุ่ง)", role: "กรรมการ" },
+  ],
+};
