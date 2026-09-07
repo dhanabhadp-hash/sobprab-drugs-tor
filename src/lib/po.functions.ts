@@ -13,8 +13,8 @@ export const getPurchaseOrder = createServerFn({ method: "GET" })
     poNumber: String(data.poNumber ?? "").trim(),
   }))
   .handler(async ({ data }) => {
-    const { fetchPurchaseOrderDocument } = await import("./po.server");
-    return fetchPurchaseOrderDocument(data.poNumber);
+    const { fetchDocumentWithFallback } = await import("./po.server");
+    return fetchDocumentWithFallback(data.poNumber);
   });
 
 export const importPurchaseOrders = createServerFn({ method: "POST" })
@@ -22,14 +22,17 @@ export const importPurchaseOrders = createServerFn({ method: "POST" })
     rows: Array.isArray(data.rows) ? data.rows.slice(0, 5000) : [],
   }))
   .handler(async ({ data }) => {
-    const { importRows } = await import("./po.server");
-    return importRows(data.rows);
+    const { importRows, snapshotDocument } = await import("./po.server");
+    const result = await importRows(data.rows);
+    for (const po of result.poNumbers) await snapshotDocument(po, "นำเข้าไฟล์ Excel");
+    return result;
   });
 
 export const savePoItem = createServerFn({ method: "POST" })
   .inputValidator(
     (data: {
       id: string;
+      poNumber?: string;
       name: string;
       form: string;
       strength: string;
@@ -37,6 +40,7 @@ export const savePoItem = createServerFn({ method: "POST" })
       saveToCatalog?: boolean;
     }) => ({
       id: String(data.id),
+      poNumber: String(data.poNumber ?? ""),
       name: String(data.name ?? ""),
       form: String(data.form ?? ""),
       strength: String(data.strength ?? ""),
@@ -45,10 +49,12 @@ export const savePoItem = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { updateItem } = await import("./po.server");
+    const { updateItem, snapshotDocument } = await import("./po.server");
     await updateItem(data);
+    if (data.poNumber) await snapshotDocument(data.poNumber, "แก้ไขรายการยา");
     return { ok: true };
   });
+
 
 export const deletePoItem = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => ({ id: String(data.id) }))
