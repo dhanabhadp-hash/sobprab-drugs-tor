@@ -72,3 +72,31 @@ export const getCatalogStats = createServerFn({ method: "GET" }).handler(async (
   const { countCatalog } = await import("./po.server");
   return { count: await countCatalog() };
 });
+
+export const listDocVersions = createServerFn({ method: "GET" })
+  .inputValidator((data: { poNumber: string }) => ({ poNumber: String(data.poNumber ?? "") }))
+  .handler(async ({ data }) => {
+    const { listDocumentVersions } = await import("./po.server");
+    return listDocumentVersions(data.poNumber);
+  });
+
+export const getDocVersion = createServerFn({ method: "GET" })
+  .inputValidator((data: { poNumber: string; version: number }) => ({
+    poNumber: String(data.poNumber ?? ""),
+    version: Number(data.version ?? 0),
+  }))
+  .handler(async ({ data }) => {
+    const { fetchDocumentVersion } = await import("./po.server");
+    return fetchDocumentVersion(data.poNumber, data.version);
+  });
+
+export const restoreDocVersion = createServerFn({ method: "POST" })
+  .inputValidator((data: { poNumber: string; version: number }) => ({
+    poNumber: String(data.poNumber ?? ""),
+    version: Number(data.version ?? 0),
+  }))
+  .handler(async ({ data }) => {
+    const { restoreDocumentVersion } = await import("./po.server");
+    await restoreDocumentVersion(data.poNumber, data.version);
+    return { ok: true };
+  });
