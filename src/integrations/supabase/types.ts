@@ -110,6 +110,42 @@ export type Database = {
         }
         Relationships: []
       }
+      po_document_versions: {
+        Row: {
+          created_at: string
+          id: string
+          item_count: number
+          items: Json
+          meta: Json
+          note: string
+          po_number: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_count?: number
+          items?: Json
+          meta?: Json
+          note?: string
+          po_number: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_count?: number
+          items?: Json
+          meta?: Json
+          note?: string
+          po_number?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
       po_items: {
         Row: {
           created_at: string
