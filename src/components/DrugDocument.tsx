@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import logoHospital from "@/assets/logo-hospital.png";
-import type { DrugItem, DocMeta } from "@/lib/sheets.functions";
+import type { DrugItem, DocMeta } from "@/lib/po.functions";
 
 interface Props {
   poNumber: string;
   items: DrugItem[];
   meta: DocMeta;
+  onEdit?: (item: DrugItem) => void;
 }
 
-export function DrugDocument({ poNumber, items, meta }: Props) {
+export function DrugDocument({ poNumber, items, meta, onEdit }: Props) {
   const [qr, setQr] = useState<string>("");
   useEffect(() => {
     const url =
@@ -88,13 +89,28 @@ export function DrugDocument({ poNumber, items, meta }: Props) {
             </tr>
           ) : (
             items.map((it, i) => (
-              <tr key={i}>
-                <td className="text-center">{toThaiNumeral(i + 1)}</td>
+              <tr key={it.id ?? i}>
+                <td className="text-center">
+                  {toThaiNumeral(i + 1)}
+                  {onEdit && (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(it)}
+                      className="no-print block mx-auto mt-0.5 text-[9pt] underline text-blue-700"
+                    >
+                      แก้ไข
+                    </button>
+                  )}
+                </td>
                 <td className="text-center">{it.name}</td>
                 <td className="text-center">{it.form}</td>
                 <td className="text-center">{it.strength}</td>
                 <td>
-                  <div style={{ whiteSpace: "pre-wrap" }}>{it.spec}</div>
+                  <div style={{ whiteSpace: "pre-wrap" }}>
+                    {it.spec || (
+                      <span className="italic text-[9pt]">(ยังไม่มีข้อมูลคุณลักษณะเฉพาะ)</span>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))

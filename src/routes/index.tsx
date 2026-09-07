@@ -1,12 +1,24 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
 import { useState, Suspense } from "react";
-import { listPurchaseOrders } from "@/lib/sheets.functions";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { listPurchaseOrders } from "@/lib/po.functions";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FileText, Loader2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { FileText, FileSpreadsheet } from "lucide-react";
 
 const poListQuery = queryOptions({
   queryKey: ["po-list"],
@@ -14,6 +26,23 @@ const poListQuery = queryOptions({
 });
 
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "DRUGS TOR — เอกสารคุณลักษณะเฉพาะเวชภัณฑ์ยา รพ.สบปราบ" },
+      {
+        name: "description",
+        content:
+          "ระบบสร้างเอกสารขอบเขตและรายละเอียดคุณลักษณะเฉพาะเวชภัณฑ์ยา โรงพยาบาลสบปราบ ค้นหาด้วยเลขคำสั่งซื้อ พร้อมพิมพ์และบันทึกเป็น PDF",
+      },
+      { property: "og:title", content: "DRUGS TOR — โรงพยาบาลสบปราบ" },
+      {
+        property: "og:description",
+        content: "สร้างเอกสารคุณลักษณะเฉพาะเวชภัณฑ์ยาจากเลขคำสั่งซื้อ พร้อมพิมพ์เป็น PDF",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   loader: ({ context }) => context.queryClient.ensureQueryData(poListQuery),
   component: Index,
 });
@@ -29,9 +58,15 @@ function Index() {
         </div>
         <h1 className="text-2xl font-bold">DRUGS TOR</h1>
         <p className="text-muted-foreground">
-          ระบบสร้างเอกสารขอบเขตและรายละเอียดคุณลักษณะเฉพาะเวชภัณฑ์ยา<br />
+          ระบบสร้างเอกสารขอบเขตและรายละเอียดคุณลักษณะเฉพาะเวชภัณฑ์ยา
+          <br />
           โรงพยาบาลสบปราบ
         </p>
+        <Link to="/import">
+          <Button variant="outline">
+            <FileSpreadsheet className="w-4 h-4 mr-2" /> นำเข้าไฟล์ Excel
+          </Button>
+        </Link>
       </div>
       <Suspense fallback={null}>
         <PoSelectorModal />
@@ -59,7 +94,7 @@ function PoSelectorModal() {
         <DialogHeader>
           <DialogTitle>เลือกเลขคำสั่งซื้อ</DialogTitle>
           <DialogDescription>
-            กรอกเลขคำสั่งซื้อหรือเลือกจากรายการที่มีอยู่ใน Google Sheets
+            กรอกเลขคำสั่งซื้อ หรือเลือกจากรายการที่บันทึกไว้ในระบบ
           </DialogDescription>
         </DialogHeader>
 
@@ -78,7 +113,9 @@ function PoSelectorModal() {
           <div className="text-center text-xs text-muted-foreground">— หรือ —</div>
 
           <div>
-            <label className="text-sm font-medium">เลือกจากรายการ ({poList.length})</label>
+            <label className="text-sm font-medium">
+              เลือกจากรายการ ({poList.length})
+            </label>
             <Select value={value} onValueChange={setValue}>
               <SelectTrigger>
                 <SelectValue placeholder="เลือกเลขคำสั่งซื้อ" />
@@ -96,6 +133,11 @@ function PoSelectorModal() {
           <Button className="w-full" onClick={submit} disabled={!value.trim()}>
             เปิดเอกสาร
           </Button>
+          <Link to="/import" className="block">
+            <Button variant="outline" className="w-full">
+              <FileSpreadsheet className="w-4 h-4 mr-2" /> นำเข้าไฟล์ Excel
+            </Button>
+          </Link>
         </div>
       </DialogContent>
     </Dialog>

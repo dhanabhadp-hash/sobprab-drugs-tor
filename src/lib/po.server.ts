@@ -323,3 +323,131 @@ const DEFAULT_META: DocMeta = {
     { name: "(นางรุ่งนภา  ถึงทุ่ง)", role: "กรรมการ" },
   ],
 };
+
+/* ---------------- Document versions (fallback) ---------------- */
+
+export interface VersionSummary {
+  version: number;
+  itemCount: number;
+  note: string;
+  createdAt: string;
+}
+
+/** Store a snapshot of the current document so it can be restored later. */
+export async function snapshotDocument(poNumber: string, note: string): Promise<void> {
+  const po = normalizePo(poNumber);
+  if (!po) return;
+  try {
+    const doc = await fetchPurchaseOrderDocument(po);
+    const { data: last } = await supabaseAdmin
+      .from("po_document_versions")
+      .select("version")
+      .eq("po_number", po)
+      .order("version", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const nextVersion = ((last?.version as number | undefined) ?? 0) + 1;
+    await supabaseAdmin.from("po_document_versions").insert({
+      po_number: po,
+      version: nextVersion,
+      items: doc.items as unknown as object,
+      meta: doc.meta as unknown as object,
+      item_count: doc.items.length,
+      note,
+    });
+  } catch (e) {
+    console.error("snapshotDocument failed", e);
+  }
+}
+
+export async function listDocumentVersions(poNumber: string): Promise<VersionSummary[]> {
+  const po = normalizePo(poNumber);
+  const { data, error } = await supabaseAdmin
+    .from("po_document_versions")
+    .select("version, item_count, note, created_at")
+    .eq("po_number", po)
+    .order("version", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    version: r.version as number,
+    itemCount: (r.item_count as number) ?? 0,
+    note: (r.note as string) ?? "",
+    createdAt: r.created_at as string,
+  }));
+}
+
+/** Read a stored version. Pass version = 0/undefined for the most recent one. */
+export async function fetchDocumentVersion(
+  poNumber: string,
+  version?: number,
+): Promise<(PurchaseOrderDocument & { version: number; createdAt: string }) | null> {
+  const po = normalizePo(poNumber);
+  let req = supabaseAdmin
+    .from("po_document_versions")
+    .select("version, items, meta, created_at")
+    .eq("po_number", po);
+  req = version && version > 0 ? req.eq("version", version) : req.order("version", { ascending: false });
+  const { data, error } = await req.limit(1).maybeSingle();
+  if (error || !data) return null;
+  return {
+    poNumber: po,
+    items: (data.items as unknown as DrugItem[]) ?? [],
+    meta: {
+      ...((data.meta as unknown as DocMeta) ?? DEFAULT_META),
+      reportDate: thaiNow(),
+    },
+    version: data.version as number,
+    createdAt: data.created_at as string,
+  };
+}
+
+/** Live read with automatic fallback to the newest stored version. */
+export async function fetchDocumentWithFallback(poNumber: string): Promise<
+  PurchaseOrderDocument & { fallback: boolean; version: number | null; versionDate: string | null }
+> {
+  try {
+    const doc = await fetchPurchaseOrderDocument(poNumber);
+    if (doc.items.length > 0) {
+      return { ...doc, fallback: false, version: null, versionDate: null };
+    }
+    const prev = await fetchDocumentVersion(poNumber);
+    if (prev && prev.items.length > 0) {
+      return { ...prev, fallback: true, versionDate: prev.createdAt };
+    }
+    return { ...doc, fallback: false, version: null, versionDate: null };
+  } catch (e) {
+    console.error("fetchDocumentWithFallback: live read failed", e);
+    const prev = await fetchDocumentVersion(poNumber);
+    if (prev) return { ...prev, fallback: true, versionDate: prev.createdAt };
+    throw e;
+  }
+}
+
+export async function restoreDocumentVersion(
+  poNumber: string,
+  version: number,
+): Promise<void> {
+  const po = normalizePo(poNumber);
+  const snap = await fetchDocumentVersion(po, version);
+  if (!snap) throw new Error("ไม่พบเวอร์ชันที่ต้องการเรียกคืน");
+  await snapshotDocument(po, "สำรองก่อนเรียกคืนเวอร์ชัน");
+  await supabaseAdmin
+    .from("purchase_orders")
+    .upsert({ po_number: po, item_count: snap.items.length }, { onConflict: "po_number" });
+  await supabaseAdmin.from("po_items").delete().eq("po_number", po);
+  const rows = snap.items.map((it, i) => ({
+    po_number: po,
+    seq: i + 1,
+    match_key: normalizeKey(`${it.name}${it.strength}${it.form}`),
+    name: it.name ?? "",
+    form: it.form ?? "",
+    strength: it.strength ?? "",
+    spec: it.spec ?? "",
+    matched: Boolean(it.spec),
+  }));
+  if (rows.length > 0) {
+    const { error } = await supabaseAdmin.from("po_items").insert(rows);
+    if (error) throw error;
+  }
+}
