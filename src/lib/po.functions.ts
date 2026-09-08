@@ -106,3 +106,17 @@ export const restoreDocVersion = createServerFn({ method: "POST" })
     await restoreDocumentVersion(data.poNumber, data.version);
     return { ok: true };
   });
+
+export const listCatalogItems = createServerFn({ method: "GET" })
+  .inputValidator((data?: { query?: string }) => ({
+    query: String(data?.query ?? ""),
+  }))
+  .handler(async ({ data }) => {
+    const { searchCatalog } = await import("./po.server");
+    return searchCatalog(data.query, 2000);
+  });
+
+export const getDocMetaFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { fetchDocMeta } = await import("./po.server");
+  return fetchDocMeta();
+});

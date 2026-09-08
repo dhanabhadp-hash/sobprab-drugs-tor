@@ -12,13 +12,18 @@ interface Props {
 
 export function DrugDocument({ poNumber, items, meta, onEdit }: Props) {
   const [qr, setQr] = useState<string>("");
+  const hasPo = Boolean(String(poNumber ?? "").trim());
   useEffect(() => {
+    if (!hasPo) {
+      setQr("");
+      return;
+    }
     const url =
       typeof window !== "undefined"
         ? `${window.location.origin}/doc/${poNumber}`
         : `/doc/${poNumber}`;
     QRCode.toDataURL(url, { margin: 0, width: 80 }).then(setQr).catch(() => {});
-  }, [poNumber]);
+  }, [poNumber, hasPo]);
 
   const count = items.length || 1;
 
@@ -42,14 +47,20 @@ export function DrugDocument({ poNumber, items, meta, onEdit }: Props) {
             <div>{meta.hospitalName}</div>
           </div>
           <div className="flex flex-col items-end">
-            {qr ? (
-              <img src={qr} alt="QR" className="w-[60px] h-[60px]" />
+            {hasPo ? (
+              <>
+                {qr ? (
+                  <img src={qr} alt="QR" className="w-[60px] h-[60px]" />
+                ) : (
+                  <div className="w-[60px] h-[60px] border border-black" />
+                )}
+                <div className="border border-black rounded-full px-2 py-0.5 mt-1 text-[10pt]">
+                  {toThaiNumeral(poNumber)}
+                </div>
+              </>
             ) : (
-              <div className="w-[60px] h-[60px] border border-black" />
+              <div className="w-[60px] h-[86px]" />
             )}
-            <div className="border border-black rounded-full px-2 py-0.5 mt-1 text-[10pt]">
-              {toThaiNumeral(poNumber)}
-            </div>
           </div>
         </div>
         <hr className="border-t border-black mt-2" />
