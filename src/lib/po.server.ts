@@ -255,8 +255,9 @@ export async function updateItem(input: {
       normalizeKey(data?.match_key) ||
       normalizeKey(`${patch.name}${patch.strength}${patch.form}`);
     if (key) {
+      const { matched: _matched, ...catalogPatch } = patch;
       const { error: upErr } = await supabaseAdmin.from("drug_catalog").upsert(
-        { match_key: key, ...patch, source: "manual" },
+        { match_key: key, ...catalogPatch, source: "manual" },
         { onConflict: "match_key" },
       );
       if (upErr) throw upErr;
@@ -350,8 +351,8 @@ export async function snapshotDocument(poNumber: string, note: string): Promise<
     await supabaseAdmin.from("po_document_versions").insert({
       po_number: po,
       version: nextVersion,
-      items: doc.items as unknown as object,
-      meta: doc.meta as unknown as object,
+      items: JSON.parse(JSON.stringify(doc.items)),
+      meta: JSON.parse(JSON.stringify(doc.meta)),
       item_count: doc.items.length,
       note,
     });
