@@ -47,14 +47,20 @@ export function DrugDocument({ poNumber, items, meta, onEdit }: Props) {
             <div>{meta.hospitalName}</div>
           </div>
           <div className="flex flex-col items-end">
-            {qr ? (
-              <img src={qr} alt="QR" className="w-[60px] h-[60px]" />
+            {hasPo ? (
+              <>
+                {qr ? (
+                  <img src={qr} alt="QR" className="w-[60px] h-[60px]" />
+                ) : (
+                  <div className="w-[60px] h-[60px] border border-black" />
+                )}
+                <div className="border border-black rounded-full px-2 py-0.5 mt-1 text-[10pt]">
+                  {toThaiNumeral(poNumber)}
+                </div>
+              </>
             ) : (
-              <div className="w-[60px] h-[60px] border border-black" />
+              <div className="w-[60px] h-[86px]" />
             )}
-            <div className="border border-black rounded-full px-2 py-0.5 mt-1 text-[10pt]">
-              {toThaiNumeral(poNumber)}
-            </div>
           </div>
         </div>
         <hr className="border-t border-black mt-2" />
