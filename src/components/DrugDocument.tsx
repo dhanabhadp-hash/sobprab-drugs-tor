@@ -12,13 +12,18 @@ interface Props {
 
 export function DrugDocument({ poNumber, items, meta, onEdit }: Props) {
   const [qr, setQr] = useState<string>("");
+  const hasPo = Boolean(String(poNumber ?? "").trim());
   useEffect(() => {
+    if (!hasPo) {
+      setQr("");
+      return;
+    }
     const url =
       typeof window !== "undefined"
         ? `${window.location.origin}/doc/${poNumber}`
         : `/doc/${poNumber}`;
     QRCode.toDataURL(url, { margin: 0, width: 80 }).then(setQr).catch(() => {});
-  }, [poNumber]);
+  }, [poNumber, hasPo]);
 
   const count = items.length || 1;
 
