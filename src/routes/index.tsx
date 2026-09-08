@@ -62,11 +62,18 @@ function Index() {
           <br />
           โรงพยาบาลสบปราบ
         </p>
-        <Link to="/import">
-          <Button variant="outline">
-            <FileSpreadsheet className="w-4 h-4 mr-2" /> นำเข้าไฟล์ Excel
-          </Button>
-        </Link>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link to="/import">
+            <Button variant="outline">
+              <FileSpreadsheet className="w-4 h-4 mr-2" /> นำเข้าไฟล์ Excel
+            </Button>
+          </Link>
+          <Link to="/report">
+            <Button variant="outline">
+              <ShoppingCart className="w-4 h-4 mr-2" /> สร้างและออกรายงาน (โหมด ๒)
+            </Button>
+          </Link>
+        </div>
       </div>
       <Suspense fallback={null}>
         <PoSelectorModal />

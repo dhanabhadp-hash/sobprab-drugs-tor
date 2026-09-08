@@ -9,10 +9,16 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ReportRouteImport } from './routes/report'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DocPoNumberRouteImport } from './routes/doc.$poNumber'
 
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ImportRoute = ImportRouteImport.update({
   id: '/import',
   path: '/import',
@@ -32,35 +38,46 @@ const DocPoNumberRoute = DocPoNumberRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/import': typeof ImportRoute
+  '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/import': typeof ImportRoute
+  '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/import': typeof ImportRoute
+  '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/import' | '/doc/$poNumber'
+  fullPaths: '/' | '/import' | '/report' | '/doc/$poNumber'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/import' | '/doc/$poNumber'
-  id: '__root__' | '/' | '/import' | '/doc/$poNumber'
+  to: '/' | '/import' | '/report' | '/doc/$poNumber'
+  id: '__root__' | '/' | '/import' | '/report' | '/doc/$poNumber'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ImportRoute: typeof ImportRoute
+  ReportRoute: typeof ReportRoute
   DocPoNumberRoute: typeof DocPoNumberRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/import': {
       id: '/import'
       path: '/import'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ImportRoute: ImportRoute,
+  ReportRoute: ReportRoute,
   DocPoNumberRoute: DocPoNumberRoute,
 }
 export const routeTree = rootRouteImport
