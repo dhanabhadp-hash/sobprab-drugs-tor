@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileText, FileSpreadsheet } from "lucide-react";
+import { FileText, FileSpreadsheet, ShoppingCart } from "lucide-react";
 
 const poListQuery = queryOptions({
   queryKey: ["po-list"],
