@@ -1,14 +1,8 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
+import { useSuspenseQuery, queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useState, Suspense } from "react";
-import { listPurchaseOrders } from "@/lib/po.functions";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { listPurchaseOrders, syncFromGoogleSheets } from "@/lib/po.functions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +12,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { FileText, FileSpreadsheet, ShoppingCart } from "lucide-react";
+import {
+  FileText,
+  FileSpreadsheet,
+  ShoppingCart,
+  RefreshCw,
+  Search,
+  ArrowRight,
+} from "lucide-react";
 
 const poListQuery = queryOptions({
   queryKey: ["po-list"],
@@ -49,104 +50,162 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
-      <div className="max-w-lg w-full text-center space-y-4">
-        <div className="flex justify-center">
-          <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-            <FileText className="w-8 h-8 text-primary" />
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100">
+      <div className="mx-auto w-full max-w-3xl px-4 py-10 space-y-6">
+        <header className="text-center space-y-2">
+          <div className="flex justify-center">
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center">
+              <FileText className="w-7 h-7 text-primary" />
+            </div>
           </div>
-        </div>
-        <h1 className="text-2xl font-bold">DRUGS TOR</h1>
-        <p className="text-muted-foreground">
-          ระบบสร้างเอกสารขอบเขตและรายละเอียดคุณลักษณะเฉพาะเวชภัณฑ์ยา
-          <br />
-          โรงพยาบาลสบปราบ
-        </p>
-        <div className="flex flex-wrap justify-center gap-2">
-          <Link to="/import">
-            <Button variant="outline">
-              <FileSpreadsheet className="w-4 h-4 mr-2" /> นำเข้าไฟล์ Excel
-            </Button>
-          </Link>
-          <Link to="/report">
-            <Button variant="outline">
-              <ShoppingCart className="w-4 h-4 mr-2" /> สร้างและออกรายงาน (โหมด ๒)
-            </Button>
-          </Link>
-        </div>
+          <h1 className="text-2xl font-bold tracking-tight">DRUGS TOR</h1>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            ระบบสร้างเอกสารขอบเขตและรายละเอียดคุณลักษณะเฉพาะเวชภัณฑ์ยา
+            <br />
+            โรงพยาบาลสบปราบ
+          </p>
+        </header>
+
+        <Suspense fallback={<div className="h-40 rounded-2xl bg-white/60 animate-pulse" />}>
+          <OpenDocumentCard />
+        </Suspense>
+
+        <MenuGrid />
       </div>
-      <Suspense fallback={null}>
-        <PoSelectorModal />
-      </Suspense>
     </div>
   );
 }
 
-function PoSelectorModal() {
+function Card({
+  children,
+  className = "",
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      className={`rounded-2xl border bg-white/80 backdrop-blur shadow-sm p-5 ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+function OpenDocumentCard() {
   const { data: poList } = useSuspenseQuery(poListQuery);
   const navigate = useNavigate();
-  const [open, setOpen] = useState(true);
   const [value, setValue] = useState("");
 
   const submit = () => {
     const v = value.trim();
     if (!v) return;
-    setOpen(false);
     navigate({ to: "/doc/$poNumber", params: { poNumber: v } });
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>เลือกเลขคำสั่งซื้อ</DialogTitle>
-          <DialogDescription>
-            กรอกเลขคำสั่งซื้อ หรือเลือกจากรายการที่บันทึกไว้ในระบบ
-          </DialogDescription>
-        </DialogHeader>
+    <Card>
+      <div className="flex items-center gap-2 mb-3">
+        <Search className="w-4 h-4 text-primary" />
+        <h2 className="font-semibold">เปิดเอกสารด้วยเลขคำสั่งซื้อ</h2>
+      </div>
 
-        <div className="space-y-3">
-          <div>
-            <label className="text-sm font-medium">เลขคำสั่งซื้อ</label>
-            <Input
-              autoFocus
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && submit()}
-              placeholder="เช่น 691091"
-            />
-          </div>
-
-          <div className="text-center text-xs text-muted-foreground">— หรือ —</div>
-
-          <div>
-            <label className="text-sm font-medium">
-              เลือกจากรายการ ({poList.length})
-            </label>
-            <Select value={value} onValueChange={setValue}>
-              <SelectTrigger>
-                <SelectValue placeholder="เลือกเลขคำสั่งซื้อ" />
-              </SelectTrigger>
-              <SelectContent>
-                {poList.map((po) => (
-                  <SelectItem key={po} value={po}>
-                    {po}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <Button className="w-full" onClick={submit} disabled={!value.trim()}>
-            เปิดเอกสาร
-          </Button>
-          <Link to="/import" className="block">
-            <Button variant="outline" className="w-full">
-              <FileSpreadsheet className="w-4 h-4 mr-2" /> นำเข้าไฟล์ Excel
-            </Button>
-          </Link>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground">พิมพ์เลขคำสั่งซื้อ</label>
+          <Input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && submit()}
+            placeholder="เช่น 691091"
+          />
         </div>
-      </DialogContent>
-    </Dialog>
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-muted-foreground">
+            เลือกจากรายการ ({poList.length})
+          </label>
+          <Select value={value} onValueChange={setValue}>
+            <SelectTrigger>
+              <SelectValue placeholder="เลือกเลขคำสั่งซื้อ" />
+            </SelectTrigger>
+            <SelectContent>
+              {poList.map((po) => (
+                <SelectItem key={po} value={po}>
+                  {po}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <Button className="w-full mt-4" onClick={submit} disabled={!value.trim()}>
+        เปิดเอกสาร <ArrowRight className="w-4 h-4 ml-1" />
+      </Button>
+    </Card>
+  );
+}
+
+function MenuGrid() {
+  const queryClient = useQueryClient();
+  const [syncing, setSyncing] = useState(false);
+
+  const runSync = async () => {
+    setSyncing(true);
+    const id = toast.loading("กำลังอัปเดตข้อมูลจาก Google Sheets...");
+    try {
+      const r = await syncFromGoogleSheets();
+      await queryClient.invalidateQueries();
+      toast.success("อัปเดตข้อมูลสำเร็จ", {
+        id,
+        description: `คำสั่งซื้อ ${r.poCount} รายการ · รายการยา ${r.total} แถว · จับคู่ได้ ${r.matched} · ไม่พบข้อมูล ${r.unmatched}`,
+      });
+    } catch (e) {
+      toast.error("อัปเดตข้อมูลไม่สำเร็จ", {
+        id,
+        description: e instanceof Error ? e.message : "กรุณาลองใหม่อีกครั้ง",
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  return (
+    <Card>
+      <h2 className="font-semibold mb-3">เมนูการทำงาน</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Button
+          variant="outline"
+          className="h-auto py-4 flex-col gap-2 whitespace-normal text-center"
+          onClick={runSync}
+          disabled={syncing}
+        >
+          <RefreshCw className={`w-5 h-5 text-primary ${syncing ? "animate-spin" : ""}`} />
+          <span className="text-sm font-medium">
+            {syncing ? "กำลังอัปเดต..." : "อัปเดต PO จาก Google Sheets"}
+          </span>
+        </Button>
+
+        <Link to="/import" className="contents">
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 whitespace-normal text-center w-full"
+          >
+            <FileSpreadsheet className="w-5 h-5 text-primary" />
+            <span className="text-sm font-medium">นำเข้าไฟล์ Excel</span>
+          </Button>
+        </Link>
+
+        <Link to="/report" className="contents">
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 whitespace-normal text-center w-full"
+          >
+            <ShoppingCart className="w-5 h-5 text-primary" />
+            <span className="text-sm font-medium">สร้างและออกรายงาน (โหมด ๒)</span>
+          </Button>
+        </Link>
+      </div>
+    </Card>
   );
 }
