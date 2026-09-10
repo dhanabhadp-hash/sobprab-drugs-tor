@@ -118,9 +118,7 @@ export const listCatalogItems = createServerFn({ method: "GET" })
 
 export const syncFromGoogleSheets = createServerFn({ method: "POST" }).handler(async () => {
   const { syncFromSheets } = await import("./sheets-sync.server");
-  const { snapshotDocument } = await import("./po.server");
-  const result = await syncFromSheets();
-  return result;
+  return syncFromSheets();
 });
 
 export const getDocMetaFn = createServerFn({ method: "GET" }).handler(async () => {
