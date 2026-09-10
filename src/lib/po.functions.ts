@@ -116,6 +116,13 @@ export const listCatalogItems = createServerFn({ method: "GET" })
     return searchCatalog(data.query, 2000);
   });
 
+export const syncFromGoogleSheets = createServerFn({ method: "POST" }).handler(async () => {
+  const { syncFromSheets } = await import("./sheets-sync.server");
+  const { snapshotDocument } = await import("./po.server");
+  const result = await syncFromSheets();
+  return result;
+});
+
 export const getDocMetaFn = createServerFn({ method: "GET" }).handler(async () => {
   const { fetchDocMeta } = await import("./po.server");
   return fetchDocMeta();
