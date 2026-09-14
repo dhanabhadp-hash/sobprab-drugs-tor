@@ -261,4 +261,8 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+  .doc-page + .doc-page {
+    page-break-before: always;
+    break-before: page;
+  }
 }

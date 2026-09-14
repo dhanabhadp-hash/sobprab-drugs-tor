@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as ImportRouteImport } from './routes/import'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DocPoNumberRouteImport } from './routes/doc.$poNumber'
 
@@ -22,6 +23,11 @@ const ReportRoute = ReportRouteImport.update({
 const ImportRoute = ImportRouteImport.update({
   id: '/import',
   path: '/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IndexRoute = IndexRouteImport.update({
@@ -37,12 +43,14 @@ const DocPoNumberRoute = DocPoNumberRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/docs': typeof DocsRoute
   '/import': typeof ImportRoute
   '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/docs': typeof DocsRoute
   '/import': typeof ImportRoute
   '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
@@ -50,20 +58,22 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/docs': typeof DocsRoute
   '/import': typeof ImportRoute
   '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/import' | '/report' | '/doc/$poNumber'
+  fullPaths: '/' | '/docs' | '/import' | '/report' | '/doc/$poNumber'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/import' | '/report' | '/doc/$poNumber'
-  id: '__root__' | '/' | '/import' | '/report' | '/doc/$poNumber'
+  to: '/' | '/docs' | '/import' | '/report' | '/doc/$poNumber'
+  id: '__root__' | '/' | '/docs' | '/import' | '/report' | '/doc/$poNumber'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DocsRoute: typeof DocsRoute
   ImportRoute: typeof ImportRoute
   ReportRoute: typeof ReportRoute
   DocPoNumberRoute: typeof DocPoNumberRoute
@@ -85,6 +95,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -104,6 +121,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DocsRoute: DocsRoute,
   ImportRoute: ImportRoute,
   ReportRoute: ReportRoute,
   DocPoNumberRoute: DocPoNumberRoute,

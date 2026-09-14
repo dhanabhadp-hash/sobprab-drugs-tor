@@ -19,6 +19,8 @@ import {
   RefreshCw,
   Search,
   ArrowRight,
+  Plus,
+  X,
 } from "lucide-react";
 
 const poListQuery = queryOptions({
@@ -96,12 +98,28 @@ function OpenDocumentCard() {
   const { data: poList } = useSuspenseQuery(poListQuery);
   const navigate = useNavigate();
   const [value, setValue] = useState("");
+  const [cart, setCart] = useState<string[]>([]);
 
-  const submit = () => {
-    const v = value.trim();
+  const add = (raw?: string) => {
+    const v = (raw ?? value).trim();
     if (!v) return;
-    navigate({ to: "/doc/$poNumber", params: { poNumber: v } });
+    setCart((c) => (c.includes(v) ? c : [...c, v]));
+    setValue("");
   };
+
+  const remove = (po: string) => setCart((c) => c.filter((x) => x !== po));
+
+  const open = () => {
+    const list = value.trim() && !cart.includes(value.trim()) ? [...cart, value.trim()] : cart;
+    if (list.length === 0) return;
+    if (list.length === 1) {
+      navigate({ to: "/doc/$poNumber", params: { poNumber: list[0] } });
+      return;
+    }
+    navigate({ to: "/docs", search: { po: list.join(",") } });
+  };
+
+  const total = cart.length + (value.trim() && !cart.includes(value.trim()) ? 1 : 0);
 
   return (
     <Card>
@@ -113,20 +131,25 @@ function OpenDocumentCard() {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">พิมพ์เลขคำสั่งซื้อ</label>
-          <Input
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-            placeholder="เช่น 691091"
-          />
+          <div className="flex gap-2">
+            <Input
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && add()}
+              placeholder="เช่น 691091"
+            />
+            <Button variant="outline" size="icon" onClick={() => add()} disabled={!value.trim()}>
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">
             เลือกจากรายการ ({poList.length})
           </label>
-          <Select value={value} onValueChange={setValue}>
+          <Select value="" onValueChange={(v) => add(v)}>
             <SelectTrigger>
-              <SelectValue placeholder="เลือกเลขคำสั่งซื้อ" />
+              <SelectValue placeholder="เลือกเลขคำสั่งซื้อเพิ่มในตะกร้า" />
             </SelectTrigger>
             <SelectContent>
               {poList.map((po) => (
@@ -139,8 +162,43 @@ function OpenDocumentCard() {
         </div>
       </div>
 
-      <Button className="w-full mt-4" onClick={submit} disabled={!value.trim()}>
-        เปิดเอกสาร <ArrowRight className="w-4 h-4 ml-1" />
+      {cart.length > 0 && (
+        <div className="mt-3 rounded-xl border bg-slate-50 p-3">
+          <div className="text-xs font-medium text-muted-foreground mb-2">
+            ตะกร้าเลขคำสั่งซื้อ ({cart.length})
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {cart.map((po) => (
+              <span
+                key={po}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary text-xs font-medium pl-3 pr-1.5 py-1"
+              >
+                {po}
+                <button
+                  type="button"
+                  onClick={() => remove(po)}
+                  className="rounded-full hover:bg-primary/20 p-0.5"
+                  aria-label={`ลบ ${po}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mt-2 h-7 text-xs"
+            onClick={() => setCart([])}
+          >
+            ล้างตะกร้า
+          </Button>
+        </div>
+      )}
+
+      <Button className="w-full mt-4" onClick={open} disabled={total === 0}>
+        {total > 1 ? `เปิด/พิมพ์ทุกคำสั่งซื้อ (${total})` : "เปิดเอกสาร"}{" "}
+        <ArrowRight className="w-4 h-4 ml-1" />
       </Button>
     </Card>
   );
