@@ -22,7 +22,7 @@ export const getPurchaseOrders = createServerFn({ method: "GET" })
     poNumbers: (Array.isArray(data.poNumbers) ? data.poNumbers : [])
       .map((p) => String(p ?? "").trim())
       .filter(Boolean)
-      .slice(0, 50),
+      .slice(0, 500),
   }))
   .handler(async ({ data }) => {
     const { fetchDocumentWithFallback } = await import("./po.server");

@@ -21,6 +21,7 @@ import {
   ArrowRight,
   Plus,
   X,
+  ListChecks,
 } from "lucide-react";
 
 const poListQuery = queryOptions({
@@ -147,18 +148,32 @@ function OpenDocumentCard() {
           <label className="text-xs font-medium text-muted-foreground">
             เลือกจากรายการ ({poList.length})
           </label>
-          <Select value="" onValueChange={(v) => add(v)}>
-            <SelectTrigger>
-              <SelectValue placeholder="เลือกเลขคำสั่งซื้อเพิ่มในตะกร้า" />
-            </SelectTrigger>
-            <SelectContent>
-              {poList.map((po) => (
-                <SelectItem key={po} value={po}>
-                  {po}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex gap-2">
+            <Select value="" onValueChange={(v) => add(v)}>
+              <SelectTrigger>
+                <SelectValue placeholder="เลือกเลขคำสั่งซื้อเพิ่มในตะกร้า" />
+              </SelectTrigger>
+              <SelectContent>
+                {poList.map((po) => (
+                  <SelectItem key={po} value={po}>
+                    {po}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 whitespace-nowrap"
+              onClick={() => {
+                setCart(poList);
+                setValue("");
+              }}
+              disabled={poList.length === 0}
+            >
+              <ListChecks className="w-4 h-4 mr-1" /> เลือกทุกเลขสั่งซื้อ
+            </Button>
+          </div>
         </div>
       </div>
 
