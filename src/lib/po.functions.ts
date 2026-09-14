@@ -17,6 +17,20 @@ export const getPurchaseOrder = createServerFn({ method: "GET" })
     return fetchDocumentWithFallback(data.poNumber);
   });
 
+export const getPurchaseOrders = createServerFn({ method: "GET" })
+  .inputValidator((data: { poNumbers: string[] }) => ({
+    poNumbers: (Array.isArray(data.poNumbers) ? data.poNumbers : [])
+      .map((p) => String(p ?? "").trim())
+      .filter(Boolean)
+      .slice(0, 50),
+  }))
+  .handler(async ({ data }) => {
+    const { fetchDocumentWithFallback } = await import("./po.server");
+    const docs = [];
+    for (const po of data.poNumbers) docs.push(await fetchDocumentWithFallback(po));
+    return docs;
+  });
+
 export const importPurchaseOrders = createServerFn({ method: "POST" })
   .inputValidator((data: { rows: ImportRow[] }) => ({
     rows: Array.isArray(data.rows) ? data.rows.slice(0, 5000) : [],
