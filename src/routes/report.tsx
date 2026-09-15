@@ -1,7 +1,12 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
-import { listCatalogItems, getDocMetaFn, type DrugItem } from "@/lib/po.functions";
+import {
+  listCatalogItems,
+  getDocMetaFn,
+  logPrintActivity,
+  type DrugItem,
+} from "@/lib/po.functions";
 import { DrugDocument } from "@/components/DrugDocument";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
