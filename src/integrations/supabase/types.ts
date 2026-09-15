@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_log: {
+        Row: {
+          action: string
+          created_at: string
+          detail: string
+          id: string
+          item_count: number
+          po_number: string
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          detail?: string
+          id?: string
+          item_count?: number
+          po_number?: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: string
+          id?: string
+          item_count?: number
+          po_number?: string
+        }
+        Relationships: []
+      }
       doc_settings: {
         Row: {
           created_at: string
