@@ -279,6 +279,16 @@ function MenuGrid() {
             <span className="text-sm font-medium">สร้างและออกรายงาน (โหมด ๒)</span>
           </Button>
         </Link>
+
+        <Link to="/history" className="contents">
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 whitespace-normal text-center w-full"
+          >
+            <History className="w-5 h-5 text-primary" />
+            <span className="text-sm font-medium">ประวัติการใช้งาน</span>
+          </Button>
+        </Link>
       </div>
     </Card>
   );
