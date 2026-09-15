@@ -107,7 +107,16 @@ function ReportPage() {
               <ShoppingCart className="w-4 h-4" /> สร้างและออกรายงาน (โหมด ๒) ·{" "}
               {cart.length} รายการ
             </div>
-            <Button size="sm" disabled={cart.length === 0} onClick={() => window.print()}>
+            <Button
+              size="sm"
+              disabled={cart.length === 0}
+              onClick={() => {
+                void logPrintActivity({
+                  data: { mode: "รายงานโหมด ๒", itemCount: cart.length },
+                });
+                window.print();
+              }}
+            >
               <Printer className="w-4 h-4 mr-1" /> พิมพ์ / Export PDF
             </Button>
           </div>
