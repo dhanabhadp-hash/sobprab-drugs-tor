@@ -13,8 +13,15 @@ export const getPurchaseOrder = createServerFn({ method: "GET" })
     poNumber: String(data.poNumber ?? "").trim(),
   }))
   .handler(async ({ data }) => {
-    const { fetchDocumentWithFallback } = await import("./po.server");
-    return fetchDocumentWithFallback(data.poNumber);
+    const { fetchDocumentWithFallback, logActivity } = await import("./po.server");
+    const doc = await fetchDocumentWithFallback(data.poNumber);
+    await logActivity({
+      action: "เปิดเอกสาร",
+      poNumber: data.poNumber,
+      detail: doc.fallback ? "เรียกจากเวอร์ชันสำรอง" : "",
+      itemCount: doc.items.length,
+    });
+    return doc;
   });
 
 export const getPurchaseOrders = createServerFn({ method: "GET" })
