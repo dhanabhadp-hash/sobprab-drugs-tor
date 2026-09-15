@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery, queryOptions } from "@tanstack/react-query";
-import { getPurchaseOrders } from "@/lib/po.functions";
+import { getPurchaseOrders, logPrintActivity } from "@/lib/po.functions";
 import { DrugDocument } from "@/components/DrugDocument";
 import { Button } from "@/components/ui/button";
 import { Printer, ArrowLeft } from "lucide-react";
@@ -65,7 +65,19 @@ function DocsPage() {
             รวม <span className="font-semibold">{data.length}</span> คำสั่งซื้อ ·{" "}
             {data.reduce((s, d) => s + d.items.length, 0)} รายการยา
           </div>
-          <Button size="sm" onClick={() => window.print()}>
+          <Button
+            size="sm"
+            onClick={() => {
+              void logPrintActivity({
+                data: {
+                  poNumbers: poList,
+                  mode: "หลายคำสั่งซื้อ",
+                  itemCount: data.reduce((s, d) => s + d.items.length, 0),
+                },
+              });
+              window.print();
+            }}
+          >
             <Printer className="w-4 h-4 mr-1" /> พิมพ์ทุกคำสั่งซื้อ / Export PDF
           </Button>
         </div>

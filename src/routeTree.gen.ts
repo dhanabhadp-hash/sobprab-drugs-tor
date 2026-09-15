@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as ImportRouteImport } from './routes/import'
+import { Route as HistoryRouteImport } from './routes/history'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DocPoNumberRouteImport } from './routes/doc.$poNumber'
@@ -23,6 +24,11 @@ const ReportRoute = ReportRouteImport.update({
 const ImportRoute = ImportRouteImport.update({
   id: '/import',
   path: '/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocsRoute = DocsRouteImport.update({
@@ -44,6 +50,7 @@ const DocPoNumberRoute = DocPoNumberRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/docs': typeof DocsRoute
+  '/history': typeof HistoryRoute
   '/import': typeof ImportRoute
   '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
@@ -51,6 +58,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/docs': typeof DocsRoute
+  '/history': typeof HistoryRoute
   '/import': typeof ImportRoute
   '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
@@ -59,21 +67,36 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/docs': typeof DocsRoute
+  '/history': typeof HistoryRoute
   '/import': typeof ImportRoute
   '/report': typeof ReportRoute
   '/doc/$poNumber': typeof DocPoNumberRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/docs' | '/import' | '/report' | '/doc/$poNumber'
+  fullPaths:
+    | '/'
+    | '/docs'
+    | '/history'
+    | '/import'
+    | '/report'
+    | '/doc/$poNumber'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/docs' | '/import' | '/report' | '/doc/$poNumber'
-  id: '__root__' | '/' | '/docs' | '/import' | '/report' | '/doc/$poNumber'
+  to: '/' | '/docs' | '/history' | '/import' | '/report' | '/doc/$poNumber'
+  id:
+    | '__root__'
+    | '/'
+    | '/docs'
+    | '/history'
+    | '/import'
+    | '/report'
+    | '/doc/$poNumber'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DocsRoute: typeof DocsRoute
+  HistoryRoute: typeof HistoryRoute
   ImportRoute: typeof ImportRoute
   ReportRoute: typeof ReportRoute
   DocPoNumberRoute: typeof DocPoNumberRoute
@@ -93,6 +116,13 @@ declare module '@tanstack/react-router' {
       path: '/import'
       fullPath: '/import'
       preLoaderRoute: typeof ImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/docs': {
@@ -122,6 +152,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DocsRoute: DocsRoute,
+  HistoryRoute: HistoryRoute,
   ImportRoute: ImportRoute,
   ReportRoute: ReportRoute,
   DocPoNumberRoute: DocPoNumberRoute,
