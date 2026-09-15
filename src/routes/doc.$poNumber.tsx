@@ -8,6 +8,7 @@ import {
   addPoItem,
   listDocVersions,
   restoreDocVersion,
+  logPrintActivity,
   type DrugItem,
 } from "@/lib/po.functions";
 import { DrugDocument } from "@/components/DrugDocument";
@@ -181,7 +182,13 @@ function DocPage() {
             >
               <Plus className="w-4 h-4 mr-1" /> เพิ่มรายการ
             </Button>
-            <Button size="sm" onClick={() => window.print()}>
+            <Button
+              size="sm"
+              onClick={() => {
+                void logPrintActivity({ data: { poNumbers: [poNumber], mode: "เอกสารเดียว" } });
+                window.print();
+              }}
+            >
               <Printer className="w-4 h-4 mr-1" /> พิมพ์ / Export PDF
             </Button>
           </div>

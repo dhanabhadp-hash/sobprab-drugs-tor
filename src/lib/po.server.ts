@@ -155,6 +155,52 @@ export async function countCatalog(): Promise<number> {
   return count ?? 0;
 }
 
+/* ---------------- Activity log ---------------- */
+
+export interface ActivityEntry {
+  id: string;
+  action: string;
+  poNumber: string;
+  detail: string;
+  itemCount: number;
+  createdAt: string;
+}
+
+export async function logActivity(input: {
+  action: string;
+  poNumber?: string;
+  detail?: string;
+  itemCount?: number;
+}): Promise<void> {
+  try {
+    await supabaseAdmin.from("activity_log").insert({
+      action: input.action,
+      po_number: normalizePo(input.poNumber ?? ""),
+      detail: String(input.detail ?? ""),
+      item_count: Number(input.itemCount ?? 0),
+    });
+  } catch (e) {
+    console.error("logActivity failed", e);
+  }
+}
+
+export async function listActivity(limit = 200): Promise<ActivityEntry[]> {
+  const { data, error } = await supabaseAdmin
+    .from("activity_log")
+    .select("id, action, po_number, detail, item_count, created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    action: (r.action as string) ?? "",
+    poNumber: (r.po_number as string) ?? "",
+    detail: (r.detail as string) ?? "",
+    itemCount: (r.item_count as number) ?? 0,
+    createdAt: r.created_at as string,
+  }));
+}
+
 /* ---------------- Writes ---------------- */
 
 export interface ImportResult {
