@@ -32,9 +32,14 @@ export const getPurchaseOrders = createServerFn({ method: "GET" })
       .slice(0, 500),
   }))
   .handler(async ({ data }) => {
-    const { fetchDocumentWithFallback } = await import("./po.server");
+    const { fetchDocumentWithFallback, logActivity } = await import("./po.server");
     const docs = [];
     for (const po of data.poNumbers) docs.push(await fetchDocumentWithFallback(po));
+    await logActivity({
+      action: "เปิดเอกสารหลายคำสั่งซื้อ",
+      detail: data.poNumbers.join(", ").slice(0, 500),
+      itemCount: docs.reduce((n, d) => n + d.items.length, 0),
+    });
     return docs;
   });
 
@@ -43,9 +48,14 @@ export const importPurchaseOrders = createServerFn({ method: "POST" })
     rows: Array.isArray(data.rows) ? data.rows.slice(0, 5000) : [],
   }))
   .handler(async ({ data }) => {
-    const { importRows, snapshotDocument } = await import("./po.server");
+    const { importRows, snapshotDocument, logActivity } = await import("./po.server");
     const result = await importRows(data.rows);
     for (const po of result.poNumbers) await snapshotDocument(po, "นำเข้าไฟล์ Excel");
+    await logActivity({
+      action: "นำเข้าไฟล์ Excel",
+      detail: `คำสั่งซื้อ ${result.poNumbers.length} รายการ · จับคู่ได้ ${result.matched} · ไม่พบข้อมูล ${result.unmatched}`,
+      itemCount: result.total,
+    });
     return result;
   });
 
