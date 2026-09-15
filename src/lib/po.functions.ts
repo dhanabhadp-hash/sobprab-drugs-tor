@@ -80,9 +80,15 @@ export const savePoItem = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
-    const { updateItem, snapshotDocument } = await import("./po.server");
+    const { updateItem, snapshotDocument, logActivity } = await import("./po.server");
     await updateItem(data);
     if (data.poNumber) await snapshotDocument(data.poNumber, "แก้ไขรายการยา");
+    await logActivity({
+      action: "แก้ไขรายการยา",
+      poNumber: data.poNumber,
+      detail: `${data.name} ${data.strength}`.trim() + (data.saveToCatalog ? " · บันทึกลงคลังข้อมูลยา" : ""),
+      itemCount: 1,
+    });
     return { ok: true };
   });
 
@@ -90,8 +96,9 @@ export const savePoItem = createServerFn({ method: "POST" })
 export const deletePoItem = createServerFn({ method: "POST" })
   .inputValidator((data: { id: string }) => ({ id: String(data.id) }))
   .handler(async ({ data }) => {
-    const { deleteItem } = await import("./po.server");
+    const { deleteItem, logActivity } = await import("./po.server");
     await deleteItem(data.id);
+    await logActivity({ action: "ลบรายการยา", itemCount: 1 });
     return { ok: true };
   });
 
@@ -100,8 +107,9 @@ export const addPoItem = createServerFn({ method: "POST" })
     poNumber: String(data.poNumber ?? ""),
   }))
   .handler(async ({ data }) => {
-    const { addItem } = await import("./po.server");
+    const { addItem, logActivity } = await import("./po.server");
     await addItem(data.poNumber);
+    await logActivity({ action: "เพิ่มรายการยา", poNumber: data.poNumber, itemCount: 1 });
     return { ok: true };
   });
 
@@ -133,8 +141,13 @@ export const restoreDocVersion = createServerFn({ method: "POST" })
     version: Number(data.version ?? 0),
   }))
   .handler(async ({ data }) => {
-    const { restoreDocumentVersion } = await import("./po.server");
+    const { restoreDocumentVersion, logActivity } = await import("./po.server");
     await restoreDocumentVersion(data.poNumber, data.version);
+    await logActivity({
+      action: "เรียกคืนเวอร์ชันเอกสาร",
+      poNumber: data.poNumber,
+      detail: `เวอร์ชัน ${data.version}`,
+    });
     return { ok: true };
   });
 
@@ -149,7 +162,39 @@ export const listCatalogItems = createServerFn({ method: "GET" })
 
 export const syncFromGoogleSheets = createServerFn({ method: "POST" }).handler(async () => {
   const { syncFromSheets } = await import("./sheets-sync.server");
-  return syncFromSheets();
+  const { logActivity } = await import("./po.server");
+  const r = await syncFromSheets();
+  await logActivity({
+    action: "อัปเดตจาก Google Sheets",
+    detail: `คำสั่งซื้อ ${r.poCount} รายการ · จับคู่ได้ ${r.matched} · ไม่พบข้อมูล ${r.unmatched}`,
+    itemCount: r.total,
+  });
+  return r;
+});
+
+export const logPrintActivity = createServerFn({ method: "POST" })
+  .inputValidator((data: { poNumbers?: string[]; mode?: string; itemCount?: number }) => ({
+    poNumbers: (Array.isArray(data.poNumbers) ? data.poNumbers : [])
+      .map((p) => String(p ?? "").trim())
+      .filter(Boolean)
+      .slice(0, 200),
+    mode: String(data.mode ?? ""),
+    itemCount: Number(data.itemCount ?? 0),
+  }))
+  .handler(async ({ data }) => {
+    const { logActivity } = await import("./po.server");
+    await logActivity({
+      action: "พิมพ์เอกสาร",
+      poNumber: data.poNumbers.length === 1 ? data.poNumbers[0] : "",
+      detail: data.poNumbers.length > 1 ? data.poNumbers.join(", ").slice(0, 500) : data.mode,
+      itemCount: data.itemCount,
+    });
+    return { ok: true };
+  });
+
+export const listActivityLog = createServerFn({ method: "GET" }).handler(async () => {
+  const { listActivity } = await import("./po.server");
+  return listActivity(200);
 });
 
 export const getDocMetaFn = createServerFn({ method: "GET" }).handler(async () => {
