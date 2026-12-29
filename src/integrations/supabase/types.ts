@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.15"
   }
   public: {
     Tables: {
@@ -23,6 +23,7 @@ export type Database = {
           item_count: number
           po_number: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -50,6 +51,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -80,6 +82,7 @@ export type Database = {
           strength: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           form?: string
@@ -109,19 +112,20 @@ export type Database = {
           access_count: number
           created_at: string
           item_count: number
-          items: Json
+          items: NonNullable<Json>
           last_accessed_at: string
-          meta: Json
+          meta: NonNullable<Json>
           po_number: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_count?: number
           created_at?: string
           item_count?: number
-          items?: Json
+          items?: NonNullable<Json>
           last_accessed_at?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           po_number: string
           updated_at?: string
         }
@@ -129,9 +133,9 @@ export type Database = {
           access_count?: number
           created_at?: string
           item_count?: number
-          items?: Json
+          items?: NonNullable<Json>
           last_accessed_at?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           po_number?: string
           updated_at?: string
         }
@@ -142,19 +146,20 @@ export type Database = {
           created_at: string
           id: string
           item_count: number
-          items: Json
-          meta: Json
+          items: NonNullable<Json>
+          meta: NonNullable<Json>
           note: string
           po_number: string
           updated_at: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           item_count?: number
-          items?: Json
-          meta?: Json
+          items?: NonNullable<Json>
+          meta?: NonNullable<Json>
           note?: string
           po_number: string
           updated_at?: string
@@ -164,8 +169,8 @@ export type Database = {
           created_at?: string
           id?: string
           item_count?: number
-          items?: Json
-          meta?: Json
+          items?: NonNullable<Json>
+          meta?: NonNullable<Json>
           note?: string
           po_number?: string
           updated_at?: string
@@ -187,6 +192,7 @@ export type Database = {
           strength: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           form?: string
@@ -231,6 +237,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           item_count?: number
