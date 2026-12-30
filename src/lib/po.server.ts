@@ -54,7 +54,8 @@ export async function fetchPurchaseOrderList(): Promise<string[]> {
     .from("purchase_orders")
     .select("po_number")
     .order("updated_at", { ascending: false })
-      .limit(1);
+      .order("po_number", { ascending: false })
+      .limit(1000);
   if (error) throw error;
   return (data ?? []).map((r: { po_number: string }) => r.po_number);
 }
